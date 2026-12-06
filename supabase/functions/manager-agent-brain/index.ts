@@ -10,6 +10,11 @@
 //  L'LLM NON scrive nel DB. Restituisce solo action_plan strutturato.
 //  Il frontend valida e chiede Conferma al proprietario prima di executeAction.
 //
+//  Sicurezza (Fase 0): il chiamante DEVE essere un utente loggato con
+//  profiles.role = 'owner'. La sola chiave anon NON è sufficiente.
+//  Vedi _shared/auth.ts → authenticateOwner().
+//  Limiti input (MAX_*) per evitare abusi di costo sulle chiamate Anthropic.
+//
 //  Secrets richiesti (già configurati):
 //    ANTHROPIC_API_KEY — chiave Anthropic
 //    LLM_MODEL         — env var (default: claude-sonnet-4-6)
@@ -19,7 +24,15 @@
 //      --project-ref rkhxbjrfjwavwhehtavg
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { EDGE_HOST_IDENTITY } from "../_shared/hostConfig.ts";
+import { authenticateOwner } from "../_shared/auth.ts";
+
+// Limiti input: proteggono dal far partire chiamate LLM enormi a nostre spese.
+const MAX_MESSAGE_CHARS      = 4_000;
+const MAX_CONVERSATION_TURNS = 10;
+const MAX_TURN_CHARS         = 4_000;
+const MAX_CONTEXT_BYTES      = 200_000;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -864,6 +877,17 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Method not allowed" }, 405);
   }
 
+  // ── Auth: solo owner autenticati (prima di qualunque lavoro/costo) ────────
+  const auth = await authenticateOwner(req, {
+    supabaseUrl: Deno.env.get("SUPABASE_URL"),
+    anonKey: Deno.env.get("SUPABASE_ANON_KEY"),
+    createClientFn: createClient,
+  });
+  if (!auth.ok) {
+    console.warn(`[manager-agent-brain] auth rejected: ${auth.status} ${auth.error}`);
+    return json({ error: auth.error }, auth.status);
+  }
+
   let body: RequestBody;
   try {
     body = await req.json() as RequestBody;
@@ -879,6 +903,17 @@ Deno.serve(async (req: Request) => {
   if (!context || typeof context !== "object") {
     return json({ error: "context è obbligatorio" }, 400);
   }
+  if (message.length > MAX_MESSAGE_CHARS) {
+    return json({ error: "message troppo lungo" }, 413);
+  }
+  if (!Array.isArray(conversation)) {
+    return json({ error: "conversation deve essere un array" }, 400);
+  }
+  let contextSize = 0;
+  try { contextSize = JSON.stringify(context).length; } catch { contextSize = Infinity; }
+  if (contextSize > MAX_CONTEXT_BYTES) {
+    return json({ error: "context troppo grande" }, 413);
+  }
 
   const anthropicApiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!anthropicApiKey) {
@@ -891,8 +926,9 @@ Deno.serve(async (req: Request) => {
   const systemPrompt = `${SYSTEM_PROMPT_INSTRUCTIONS}\n\n${"═".repeat(60)}\nCONTESTO OPERATIVO:\n${contextBlock}`;
 
   const history: ConversationTurn[] = (conversation ?? [])
-    .filter((t) => t.role === "user" || t.role === "assistant")
-    .slice(-10);
+    .filter((t) => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string")
+    .slice(-MAX_CONVERSATION_TURNS)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_TURN_CHARS) }));
 
   const messages: ConversationTurn[] = [
     ...history,
