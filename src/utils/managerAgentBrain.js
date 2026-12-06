@@ -300,7 +300,7 @@ function computeConfidence(text, intent) {
 
 // ── Entity extraction ─────────────────────────────────────────────────────────
 
-function extractEntities(text, {apartments=[], today="", hostConfig=DEFAULT_HOST_CONFIG}={}) {
+function extractEntities(text, {apartments=[], hostConfig=DEFAULT_HOST_CONFIG}={}) {
   return {
     guestRef:     extractGuestRef(text),
     aptId:        detectApartment(text, apartments, hostConfig),
@@ -315,8 +315,8 @@ function extractEntities(text, {apartments=[], today="", hostConfig=DEFAULT_HOST
 
 // ── Context resolution ────────────────────────────────────────────────────────
 
-function resolveContext(intent, entities, {bookings=[], inbox=[], decisions=[], today=""}={}) {
-  const {guestRef, month, dates, relativeShift} = entities;
+function resolveContext(intent, entities, {bookings=[], inbox=[], decisions=[]}={}) {
+  const {guestRef, month, dates} = entities;
 
   if(INFORMATIVE_INTENTS.has(intent)) return {ok:true};
 
@@ -381,7 +381,7 @@ function resolveContext(intent, entities, {bookings=[], inbox=[], decisions=[], 
 
 // ── Informative response builders ─────────────────────────────────────────────
 
-function buildInformativeReply(intent, entities, {snapshot, bookings, today}={}) {
+function buildInformativeReply(intent, entities, {snapshot, bookings}={}) {
   if(intent==="show_today_tasks") {
     if(!snapshot) return "Snapshot non disponibile al momento.";
     const lines=[snapshot.agent_summary];
@@ -429,8 +429,8 @@ function buildInformativeReply(intent, entities, {snapshot, bookings, today}={})
 
 // ── Operative response builders ───────────────────────────────────────────────
 
-function buildOperativePlan(intent, entities, resolution, {bookings=[], apartments=[], today=""}={}) {
-  const {guestRef, aptId, dates, price, deposit, guests, relativeShift} = entities;
+function buildOperativePlan(intent, entities, resolution, {bookings=[], apartments=[]}={}) {
+  const {guestRef, dates, relativeShift} = entities;
 
   if(intent==="confirm_request"||intent==="create_booking") {
     const rd=resolution.bookingData??{};
@@ -470,7 +470,7 @@ function buildOperativePlan(intent, entities, resolution, {bookings=[], apartmen
   if(intent==="mark_deposit_paid") {
     const booking=resolution.booking;
     if(!booking) return{type:"clarification", question:"Non ho trovato la prenotazione. Di chi si tratta?"};
-    if(!!(booking.deposit_paid??booking.depositPaid)) return{type:"blocked", message:`La caparra di ${booking.guest} risulta già ricevuta.`};
+    if(booking.deposit_paid??booking.depositPaid) return{type:"blocked", message:`La caparra di ${booking.guest} risulta già ricevuta.`};
     return{
       type:"action", intent:"mark_deposit_paid",
       payload:{booking},
@@ -482,7 +482,7 @@ function buildOperativePlan(intent, entities, resolution, {bookings=[], apartmen
   if(intent==="mark_checkin_done") {
     const booking=resolution.booking;
     if(!booking) return{type:"clarification", question:"Non ho trovato la prenotazione. Di chi si tratta?"};
-    if(!!(booking.checkin_done??booking.checkinDone)) return{type:"blocked", message:`Il check-in di ${booking.guest} risulta già registrato.`};
+    if(booking.checkin_done??booking.checkinDone) return{type:"blocked", message:`Il check-in di ${booking.guest} risulta già registrato.`};
     return{
       type:"action", intent:"mark_checkin_done",
       payload:{booking},

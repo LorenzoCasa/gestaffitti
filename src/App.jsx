@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MONTHS, MONTHS_LONG } from "./constants";
-import { formatDate, nightCount } from "./utils/dateUtils";
+import { formatDate, nightCount, isoDateFromNow } from "./utils/dateUtils";
 import LoadingScreen from "./components/LoadingScreen";
 import LoginScreen from "./components/LoginScreen";
 import ResetPasswordScreen from "./components/ResetPasswordScreen";
@@ -50,7 +50,7 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
   const currentGuests=filtered(bookings).filter(b=>b.checkinDone&&b.checkin<=today&&b.checkout>today);
   const upcoming=filtered(bookings).filter(b=>b.checkin>=today&&!b.checkinDone).sort((a,b)=>a.checkin>b.checkin?1:-1).slice(0,3);
   const pendingCleaning=filtered(bookings).filter(b=>!b.cleaning&&b.checkout<=today);
-  const pendingCheckin=filtered(bookings).filter(b=>!b.checkinDone&&b.checkin>=today&&b.checkin<=new Date(Date.now()+86400000*3).toISOString().split("T")[0]);
+  const pendingCheckin=filtered(bookings).filter(b=>!b.checkinDone&&b.checkin>=today&&b.checkin<=isoDateFromNow(3));
 
   const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
   const firstDay=((new Date(calYear,calMonth,1).getDay())+6)%7;

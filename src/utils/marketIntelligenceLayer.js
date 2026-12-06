@@ -39,7 +39,8 @@ const PROPERTY_PROFILE = {
 
 // ── Static Knowledge Base: Seasonality ─────────────────────────────────────────
 
-const SEASONALITY_KB = {
+// Esportata: KB statica di riferimento (non ancora usata nel contesto).
+export const SEASONALITY_KB = {
   peak: {
     months:     [7, 8],
     label:      "Alta stagione — luglio e agosto",

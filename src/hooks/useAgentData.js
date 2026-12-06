@@ -2,32 +2,51 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../supabaseClient";
 import { selectActive, softDeleteRow, restoreRow } from "../utils/softDelete";
 
+function fetchAgentTables() {
+  return Promise.all([
+    supabase.from("agent_inbox")     .select("*").order("created_at", { ascending: false }),
+    supabase.from("agent_decisions") .select("*").order("created_at", { ascending: false }),
+    selectActive(active => active(supabase.from("agent_apt_rules").select("*")).order("apt_id")),
+  ]);
+}
+
 export default function useAgentData(user) {
   const [inbox,        setInbox]        = useState([]);
   const [decisions,    setDecisions]    = useState([]);
   const [aptRules,     setAptRules]     = useState([]);
-  const [agentLoading, setAgentLoading] = useState(false);
+  const [refreshing,   setRefreshing]   = useState(false);
+  // user per cui il caricamento iniziale è completato: finché non coincide
+  // con l'utente corrente, agentLoading è true (derivato, niente setState
+  // sincrono dentro useEffect).
+  const [loadedUser,   setLoadedUser]   = useState(null);
+  const agentLoading = refreshing || (!!user && loadedUser !== user);
 
   // ── Load all agent tables ────────────────────────────────────────────────────
-  const loadAgentData = useCallback(async () => {
-    if (!user) return;
-    setAgentLoading(true);
-    const [
-      { data: ibData },
-      { data: dcData },
-      { data: arData },
-    ] = await Promise.all([
-      supabase.from("agent_inbox")     .select("*").order("created_at", { ascending: false }),
-      supabase.from("agent_decisions") .select("*").order("created_at", { ascending: false }),
-      selectActive(active => active(supabase.from("agent_apt_rules").select("*")).order("apt_id")),
-    ]);
+  const applyAgentData = useCallback(([{ data: ibData }, { data: dcData }, { data: arData }]) => {
     if (ibData) setInbox(ibData);
     if (dcData) setDecisions(dcData);
     if (arData) setAptRules(arData);
-    setAgentLoading(false);
-  }, [user]);
+  }, []);
 
-  useEffect(() => { loadAgentData(); }, [loadAgentData]);
+  // Ricarica manuale (API pubblica invariata)
+  const loadAgentData = useCallback(async () => {
+    if (!user) return;
+    setRefreshing(true);
+    applyAgentData(await fetchAgentTables());
+    setRefreshing(false);
+  }, [user, applyAgentData]);
+
+  // Caricamento iniziale / cambio utente
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchAgentTables().then(results => {
+      if (cancelled) return;
+      applyAgentData(results);
+      setLoadedUser(user);
+    });
+    return () => { cancelled = true; };
+  }, [user, applyAgentData]);
 
   // ── agent_inbox ──────────────────────────────────────────────────────────────
 

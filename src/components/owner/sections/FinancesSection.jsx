@@ -3,7 +3,8 @@ import { CATEGORIES, PAYMENT_TYPES } from "../../../constants";
 import { getPeriodBounds, getPeriodLabel, formatDate } from "../../../utils/dateUtils";
 import { fmtEur, calcOperationalMetrics, calcFiscalMetrics, calcFinalMetrics } from "../../../utils/financeUtils";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 
 export default function FinancesSection({ filteredExpenses, filteredBookings, realApts, aptColor, aptLabel, onAddExpense, onUpdateExpense, onDeleteExpense, onToggleExpensePaid, categories }) {
   const now = new Date();

@@ -1,0 +1,2 @@
+export const iS = {width:"100%",background:"#120f0a",border:"1px solid #3a3020",borderRadius:"8px",padding:"0.6rem 0.8rem",color:"#e8d5b0",fontFamily:"Georgia,serif",fontSize:"0.9rem",outline:"none",boxSizing:"border-box"};
+export const btnP = {background:"linear-gradient(135deg,#c9a96e,#a07840)",border:"none",borderRadius:"8px",padding:"0.7rem 1.5rem",color:"#0a0806",fontWeight:"700",cursor:"pointer",fontFamily:"'Playfair Display',serif",fontSize:"0.9rem",letterSpacing:"0.05em"};

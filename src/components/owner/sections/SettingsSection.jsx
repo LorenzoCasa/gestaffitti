@@ -2,7 +2,8 @@ import { useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import { COLOR_PALETTE } from "../../../constants";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 
 export default function SettingsSection({ user, realApts, bookings, onAddApartment, onUpdateApartment, onDeleteApartment, categories }) {
   const [aptModal, setAptModal] = useState(null);

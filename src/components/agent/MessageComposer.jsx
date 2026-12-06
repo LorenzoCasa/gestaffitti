@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AGENT_SOURCES } from "../../constants";
-import Field, { iS, btnP } from "../shared/Field";
+import Field from "../shared/Field";
+import { iS, btnP } from "../shared/fieldStyles";
 
 export default function MessageComposer({ apartments, onAnalyze, loading, initialValues }) {
   const [form, setForm] = useState({
@@ -15,8 +16,11 @@ export default function MessageComposer({ apartments, onAnalyze, loading, initia
     fullMonthNum: null,
   });
 
-  useEffect(() => {
-    if (!initialValues) return;
+  // Sincronizza il form quando cambiano gli initialValues (pattern React
+  // "adjusting state while rendering": niente setState dentro useEffect).
+  const [prevInitialValues, setPrevInitialValues] = useState(null);
+  if (initialValues && initialValues !== prevInitialValues) {
+    setPrevInitialValues(initialValues);
     setForm(f => ({
       ...f,
       rawText:      initialValues.rawText      ?? initialValues.raw_text ?? f.rawText,
@@ -29,7 +33,7 @@ export default function MessageComposer({ apartments, onAnalyze, loading, initia
       isFullMonth:  initialValues.isFullMonth  ?? f.isFullMonth,
       fullMonthNum: initialValues.fullMonthNum ?? f.fullMonthNum,
     }));
-  }, [initialValues]);
+  }
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 

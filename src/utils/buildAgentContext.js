@@ -21,7 +21,7 @@ function resolveAptRules(aptId, source, aptRules) {
   );
 }
 
-function decideType({ inquiry, availability, stayRules, pricing, alternatives, fullMonthAvailability }) {
+function decideType({ inquiry, availability, stayRules, pricing, alternatives }) {
   // Apartment not recognized — cannot produce a valid reply
   if (!inquiry.aptId) return 'manual_review';
   // Full-month request: price + calendar check required
@@ -85,7 +85,6 @@ export function buildAgentContext({
   apartments  = [],
   bookings    = [],
   aptRules    = [],
-  decisions   = [],
   inbox       = [],
   hostConfig  = DEFAULT_HOST_CONFIG,
 } = {}) {

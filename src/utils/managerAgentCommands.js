@@ -197,7 +197,7 @@ export function parseOwnerCommand(text, { apartments = [] } = {}) {
  * @param {{ bookings?: Array, apartments?: Array, today?: string }} opts
  * @returns {{ valid: boolean, errors: string[], payload: object }}
  */
-export function validateCommand(parsed, { bookings = [], apartments = [], today = "" } = {}) {
+export function validateCommand(parsed, { bookings = [] } = {}) {
   const { intent, rawParams } = parsed;
 
   if (intent === "show_today_tasks") {

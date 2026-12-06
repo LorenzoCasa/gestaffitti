@@ -18,7 +18,6 @@
 
 import { checkAvailability, findFreeWindows } from "./agentAvailability.js";
 import { calculatePrice, evaluateDiscount }   from "./agentPricing.js";
-import { AGENT_DECISION_TYPES }               from "../constants.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Response templates (Italian)

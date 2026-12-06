@@ -62,7 +62,7 @@ function buildUnavailableText(parsed, alternatives, requestedAptLabel) {
 // Case: dates don't follow sat-sat rule
 function buildOutsideRulesText(parsed, stayRuleResult, seasonalPrice, alternatives) {
   // Prefer calendar-verified alternatives; fall back to mathematical sat-sat suggestions
-  let displayRanges = [];
+  let displayRanges;
   if (alternatives && alternatives.length > 0) {
     displayRanges = alternatives.map(a => ({
       label:   a.label,
@@ -73,7 +73,7 @@ function buildOutsideRulesText(parsed, stayRuleResult, seasonalPrice, alternativ
     displayRanges = (stayRuleResult && stayRuleResult.suggestedValidRanges) || [];
   }
 
-  let altBlock = "";
+  let altBlock;
   if (displayRanges.length > 0) {
     const lines = displayRanges.map(r => {
       const label = r.label ? r.label.replace("->", "to") : "";

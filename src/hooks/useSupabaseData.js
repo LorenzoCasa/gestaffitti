@@ -92,7 +92,6 @@ export default function useSupabaseData() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const expensesWithMeta = expenses.map(e => ({ ...e, paid: e.paid || false, notes: e.notes || "", rate_group: e.rate_group || null }));

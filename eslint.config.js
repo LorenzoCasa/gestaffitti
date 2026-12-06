@@ -17,5 +17,16 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // `const { id: _id, ...rest } = obj` è il modo idiomatico per omettere campi.
+      'no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
+  },
+  {
+    // Test e script Node: globals Node (Buffer, process, …)
+    files: ['tests/**/*.js', 'supabase/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node },
+    },
   },
 ])

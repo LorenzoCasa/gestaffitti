@@ -548,7 +548,6 @@ export function suggestPriceStrategy({
  * @returns {{ strategy, benchmark, position_analysis, intent_hint, action_plan: null, needs_confirmation: false }}
  */
 export function generateMarketPricingAdvice({
-  question       = null,
   current_price  = null,
   period         = null,
   area           = null,

@@ -134,7 +134,7 @@ export function buildManagerAgentLLMContext({
  */
 export function validateLLMActionPlan(
   actionPlan,
-  { bookings = [], apartments = [], today = new Date().toISOString().slice(0, 10) } = {},
+  { bookings = [], apartments = [] } = {},
 ) {
   if (!actionPlan || typeof actionPlan.type !== "string") {
     return { valid: false, error: "action_plan mancante o tipo non specificato." };

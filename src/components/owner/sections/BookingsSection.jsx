@@ -2,7 +2,8 @@ import { useState } from "react";
 import { PLATFORMS, COMMISSIONS } from "../../../constants";
 import { formatDate, nightCount } from "../../../utils/dateUtils";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 import DateRangePicker from "../../shared/DateRangePicker";
 
 export default function BookingsSection({ filteredBookings, realApts, aptColor, aptLabel, today, onAddBooking, onUpdateBooking, onDeleteBooking, onToggleDeposit }) {
@@ -112,7 +113,6 @@ export default function BookingsSection({ filteredBookings, realApts, aptColor, 
           {displayed.map(b => {
             const nights = nightCount(b.checkin, b.checkout);
             const isActive = b.checkin <= today && b.checkout > today;
-            const isPast = b.checkout <= today;
             return (
               <div key={b.id} style={{background:"#120f0a",border:"1px solid #2a2010",borderRadius:"12px",padding:"0.85rem 0.9rem",borderLeft:`3px solid ${aptColor(b.apt)}`}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"0.5rem"}}>

@@ -91,7 +91,12 @@ export default function VoiceConversationModal({ open, onClose, bookings=[], apa
 
   useEffect(() => { ensurePulseStyle(); }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [turns, isThinking]);
-  useEffect(() => { if (transcript) setTextInput(transcript); }, [transcript]);
+  // Copia la trascrizione nel campo testo quando cambia (senza setState in effect).
+  const [prevTranscript, setPrevTranscript] = useState(transcript);
+  if (transcript !== prevTranscript) {
+    setPrevTranscript(transcript);
+    if (transcript) setTextInput(transcript);
+  }
   useEffect(() => {
     if (!isListening && transcript.trim()) handleSend(transcript.trim());
   // eslint-disable-next-line react-hooks/exhaustive-deps
