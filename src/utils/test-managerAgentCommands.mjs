@@ -8,6 +8,12 @@
  */
 
 import { parseOwnerCommand, validateCommand, planAction } from "./managerAgentCommands.js";
+import { inferYearLikeParser } from "../../tests/helpers/relativeDates.js";
+
+// Date relative (Fase 0): i comandi usano date senza anno ("19/7", "19 luglio"),
+// che il parser assegna all'occorrenza corrente/successiva di luglio.
+// Tutte le fixture usano lo stesso anno Y → nessuna data fissa che scade.
+const Y = inferYearLikeParser(7);
 
 let passed = 0;
 let failed = 0;
@@ -41,13 +47,13 @@ const APARTMENTS = [
 ];
 
 const BOOKINGS = [
-  { id: "b1", apt: "apt1", guest: "Mario Rossi",   checkin: "2026-07-05", checkout: "2026-07-12", status: "confirmed", depositPaid: false, checkinDone: false, price: 800, deposit: 200 },
-  { id: "b2", apt: "apt2", guest: "Anna Bianchi",  checkin: "2026-07-12", checkout: "2026-07-19", status: "confirmed", depositPaid: true,  checkinDone: true,  price: 800, deposit: 200 },
-  { id: "b3", apt: "apt1", guest: "Carlo Verdi",   checkin: "2026-08-02", checkout: "2026-08-09", status: "confirmed", depositPaid: false, checkinDone: false, price: 800, deposit: 200 },
-  { id: "b4", apt: "apt2", guest: "Laura Neri",    checkin: "2026-09-06", checkout: "2026-09-13", status: "cancelled", depositPaid: false, checkinDone: false, price: 500, deposit: 150 },
+  { id: "b1", apt: "apt1", guest: "Mario Rossi",   checkin: `${Y}-07-05`, checkout: `${Y}-07-12`, status: "confirmed", depositPaid: false, checkinDone: false, price: 800, deposit: 200 },
+  { id: "b2", apt: "apt2", guest: "Anna Bianchi",  checkin: `${Y}-07-12`, checkout: `${Y}-07-19`, status: "confirmed", depositPaid: true,  checkinDone: true,  price: 800, deposit: 200 },
+  { id: "b3", apt: "apt1", guest: "Carlo Verdi",   checkin: `${Y}-08-02`, checkout: `${Y}-08-09`, status: "confirmed", depositPaid: false, checkinDone: false, price: 800, deposit: 200 },
+  { id: "b4", apt: "apt2", guest: "Laura Neri",    checkin: `${Y}-09-06`, checkout: `${Y}-09-13`, status: "cancelled", depositPaid: false, checkinDone: false, price: 500, deposit: 150 },
 ];
 
-const TODAY = "2026-06-18";
+const TODAY = `${Y}-06-18`;
 
 // ── Parse: intent detection ───────────────────────────────────────────────────
 
@@ -104,8 +110,8 @@ console.log("\nParse — param extraction:");
 
 test("T10 — create_booking: parses date dd/mm al dd/mm", () => {
   const r = parseOwnerCommand("crea prenotazione per Giovanni Greco in apt1 dal 19/7 al 26/7 prezzo 800", { apartments: APARTMENTS });
-  assertEqual(r.rawParams.checkin,  "2026-07-19", "checkin");
-  assertEqual(r.rawParams.checkout, "2026-07-26", "checkout");
+  assertEqual(r.rawParams.checkin,  `${Y}-07-19`, "checkin");
+  assertEqual(r.rawParams.checkout, `${Y}-07-26`, "checkout");
 });
 
 test("T11 — create_booking: parses apt1 by ID", () => {
@@ -126,8 +132,8 @@ test("T13 — create_booking: parses price", () => {
 
 test("T14 — create_booking: parses textual date 'dal 19 luglio al 26 luglio'", () => {
   const r = parseOwnerCommand("crea prenotazione per Marco Esposito in apt2 dal 19 luglio al 26 luglio prezzo 800", { apartments: APARTMENTS });
-  assertEqual(r.rawParams.checkin,  "2026-07-19", "checkin textual");
-  assertEqual(r.rawParams.checkout, "2026-07-26", "checkout textual");
+  assertEqual(r.rawParams.checkin,  `${Y}-07-19`, "checkin textual");
+  assertEqual(r.rawParams.checkout, `${Y}-07-26`, "checkout textual");
 });
 
 test("T15 — mark_deposit_paid: extracts guestRef 'di Rossi'", () => {
@@ -169,7 +175,7 @@ console.log("\nValidate — create_booking:");
 test("T19 — valid create_booking (no conflict)", () => {
   const parsed = {
     intent: "create_booking",
-    rawParams: { guest: "Giovanni Greco", aptId: "apt1", checkin: "2026-07-19", checkout: "2026-07-26", price: 800, deposit: 200, guests: 2 },
+    rawParams: { guest: "Giovanni Greco", aptId: "apt1", checkin: `${Y}-07-19`, checkout: `${Y}-07-26`, price: 800, deposit: 200, guests: 2 },
   };
   const validated = validateCommand(parsed, { bookings: BOOKINGS, apartments: APARTMENTS, today: TODAY });
   assert(validated.valid, "should be valid — no conflict in that window");
@@ -179,7 +185,7 @@ test("T19 — valid create_booking (no conflict)", () => {
 test("T20 — create_booking conflict (apt1 July 5-12 occupied by Rossi)", () => {
   const parsed = {
     intent: "create_booking",
-    rawParams: { guest: "Nuovo Cliente", aptId: "apt1", checkin: "2026-07-07", checkout: "2026-07-14", price: 800, deposit: 0, guests: null },
+    rawParams: { guest: "Nuovo Cliente", aptId: "apt1", checkin: `${Y}-07-07`, checkout: `${Y}-07-14`, price: 800, deposit: 0, guests: null },
   };
   const validated = validateCommand(parsed, { bookings: BOOKINGS, apartments: APARTMENTS, today: TODAY });
   assert(!validated.valid, "should be invalid due to conflict");
@@ -189,7 +195,7 @@ test("T20 — create_booking conflict (apt1 July 5-12 occupied by Rossi)", () =>
 test("T21 — create_booking missing guest → error", () => {
   const parsed = {
     intent: "create_booking",
-    rawParams: { guest: null, aptId: "apt1", checkin: "2026-07-19", checkout: "2026-07-26", price: 800 },
+    rawParams: { guest: null, aptId: "apt1", checkin: `${Y}-07-19`, checkout: `${Y}-07-26`, price: 800 },
   };
   const validated = validateCommand(parsed, { bookings: BOOKINGS, apartments: APARTMENTS, today: TODAY });
   assert(!validated.valid, "invalid when guest missing");
@@ -199,7 +205,7 @@ test("T21 — create_booking missing guest → error", () => {
 test("T22 — create_booking missing aptId → error", () => {
   const parsed = {
     intent: "create_booking",
-    rawParams: { guest: "Test", aptId: null, checkin: "2026-07-19", checkout: "2026-07-26", price: 800 },
+    rawParams: { guest: "Test", aptId: null, checkin: `${Y}-07-19`, checkout: `${Y}-07-26`, price: 800 },
   };
   const validated = validateCommand(parsed, { bookings: BOOKINGS, apartments: APARTMENTS, today: TODAY });
   assert(!validated.valid, "invalid when apt missing");
@@ -209,7 +215,7 @@ test("T22 — create_booking missing aptId → error", () => {
 test("T23 — create_booking missing price → error", () => {
   const parsed = {
     intent: "create_booking",
-    rawParams: { guest: "Test", aptId: "apt1", checkin: "2026-07-19", checkout: "2026-07-26", price: null },
+    rawParams: { guest: "Test", aptId: "apt1", checkin: `${Y}-07-19`, checkout: `${Y}-07-26`, price: null },
   };
   const validated = validateCommand(parsed, { bookings: BOOKINGS, apartments: APARTMENTS, today: TODAY });
   assert(!validated.valid, "invalid when price missing");
@@ -304,7 +310,7 @@ test("T33 — show_today_tasks → canExecute=true, confirmRequired=false", () =
 });
 
 test("T34 — valid create_booking → canExecute=true, confirmRequired=true", () => {
-  const payload   = { guest: "Giovanni", aptId: "apt1", checkin: "2026-07-19", checkout: "2026-07-26", price: 800, deposit: 200 };
+  const payload   = { guest: "Giovanni", aptId: "apt1", checkin: `${Y}-07-19`, checkout: `${Y}-07-26`, price: 800, deposit: 200 };
   const parsed    = { intent: "create_booking", rawParams: payload };
   const validated = { valid: true, errors: [], payload };
   const plan      = planAction(parsed, validated);
@@ -316,7 +322,7 @@ test("T34 — valid create_booking → canExecute=true, confirmRequired=true", (
 });
 
 test("T35 — valid mark_deposit_paid → message includes guest name", () => {
-  const booking   = { id: "b1", guest: "Mario Rossi", apt: "apt1", checkin: "2026-07-05" };
+  const booking   = { id: "b1", guest: "Mario Rossi", apt: "apt1", checkin: `${Y}-07-05` };
   const parsed    = { intent: "mark_deposit_paid", rawParams: { guestRef: "Rossi" } };
   const validated = { valid: true, errors: [], payload: { booking } };
   const plan      = planAction(parsed, validated);
