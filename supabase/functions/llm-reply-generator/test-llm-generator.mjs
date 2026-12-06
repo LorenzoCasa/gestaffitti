@@ -15,6 +15,22 @@ import { findAlternatives }        from "../../../src/utils/agentAlternatives.js
 import { buildAgentContext }       from "../../../src/utils/buildAgentContext.js";
 import { generateGuestReply }      from "../../../src/utils/generateGuestReply.js";
 import { extractListingTitle, resolveListingFromTitle } from "../../../src/utils/agentListingResolver.js";
+import { addDays, dayOf, inferYearLikeParser, nthSaturday, firstWeekdayOnOrAfter } from "../../../tests/helpers/relativeDates.js";
+
+// ── Date relative (Fase 0) ───────────────────────────────────────────────────
+// I testi ospite usano date senza anno: il parser le assegna all'occorrenza
+// corrente/successiva del mese. I sabati vengono calcolati per quell'anno,
+// così i test non dipendono da un'estate specifica.
+const Y6 = inferYearLikeParser(6);
+const Y7 = inferYearLikeParser(7);
+const Y8 = inferYearLikeParser(8);
+const JUL_S1 = nthSaturday(Y7, 7, 1);
+const JUL_S2 = addDays(JUL_S1, 7);
+const JUL_S3 = addDays(JUL_S1, 14);
+const JUL_TUE = firstWeekdayOnOrAfter(Y7, 7, 7, 2);    // martedì → mai sab-sab
+const JUN_S1 = nthSaturday(Y6, 6, 1);
+const AUG_S1 = nthSaturday(Y8, 8, 1);
+const d = dayOf;
 
 let pass = 0;
 let fail = 0;
@@ -64,8 +80,8 @@ const APARTMENTS = [
 const BOOKINGS_EMPTY = [];
 
 const BOOKINGS_OCCUPIED = [
-  { id: "b1", apt: "apt1", checkin: "2026-07-04", checkout: "2026-07-11", status: "confirmed" },
-  { id: "b2", apt: "apt1", checkin: "2026-07-11", checkout: "2026-07-18", status: "confirmed" },
+  { id: "b1", apt: "apt1", checkin: JUL_S1, checkout: JUL_S2, status: "confirmed" },
+  { id: "b2", apt: "apt1", checkin: JUL_S2, checkout: JUL_S3, status: "confirmed" },
 ];
 
 const APT_RULES = [];
@@ -199,9 +215,9 @@ check(
 console.log("\n=== TEST 2: buildAgentContext — decision type ===");
 
 // Richiesta disponibile (sat-sat, periodo libero)
-// Nota: 4 luglio 2026 è sabato, 11 luglio 2026 è sabato → valido per luglio
+// JUL_S1 e JUL_S2 sono sabati → valido per luglio
 const ctx_available = buildAgentContext({
-  rawText: "Buongiorno, siamo in 4 persone e vorremmo prenotare dal 4 luglio al 11 luglio 2026.",
+  rawText: `Buongiorno, siamo in 4 persone e vorremmo prenotare dal ${d(JUL_S1)} luglio al ${d(JUL_S2)} luglio ${Y7}.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,
@@ -212,9 +228,9 @@ check("richiesta disponibile → decision available", ctx_available.decision.typ
 check("richiesta disponibile → prezzo calcolato", ctx_available.pricing.totalPrice, 800);
 check("richiesta disponibile → apartment label ok", ctx_available.apartment.label.includes("1"), true);
 
-// Richiesta non disponibile (periodo occupato — 4 lug è sabato, ma le prenotazioni lo coprono)
+// Richiesta non disponibile (periodo occupato — sab-sab, ma le prenotazioni lo coprono)
 const ctx_unavailable = buildAgentContext({
-  rawText: "Vorrei prenotare apt1 dal 4 luglio al 11 luglio, siamo 3 persone.",
+  rawText: `Vorrei prenotare apt1 dal ${d(JUL_S1)} luglio al ${d(JUL_S2)} luglio, siamo 3 persone.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,
@@ -234,9 +250,9 @@ const ctx_noinfo = buildAgentContext({
 });
 check("senza date → needs_info", ctx_noinfo.decision.type, "needs_info");
 
-// Richiesta fuori regole (non sab-sab in luglio — 7 luglio è martedì)
+// Richiesta fuori regole (non sab-sab in luglio — JUL_TUE è martedì)
 const ctx_outrules = buildAgentContext({
-  rawText: "Vorrei prenotare dal 7 luglio al 14 luglio per 4 persone.",
+  rawText: `Vorrei prenotare dal ${d(JUL_TUE)} luglio al ${d(addDays(JUL_TUE, 7))} luglio per 4 persone.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,
@@ -318,11 +334,11 @@ const webhookPayload = {
     source: "subito",
     source_message_id: "msg_001",
     source_thread_id: "subito_999888777",
-    raw_text: "Vorrei prenotare dal 4 luglio al 11 luglio 2026 per 4 persone.",
+    raw_text: `Vorrei prenotare dal ${d(JUL_S1)} luglio al ${d(JUL_S2)} luglio ${Y7} per 4 persone.`,
     raw_metadata: { email_subject: "Nuovo messaggio — Lungomare senigallia appartamento estivo 1" },
     status: "new",
     apt_id: null,
-    created_at: "2026-06-13T10:00:00Z",
+    created_at: new Date().toISOString(),
   },
   old_record: null,
 };
@@ -381,7 +397,7 @@ console.log("\n=== TEST 7: Tariffe stagionali ===");
 
 // Giugno (€500/settimana)
 const ctx_june = buildAgentContext({
-  rawText: "Vorrei prenotare dal 6 giugno al 13 giugno per 4 persone.",
+  rawText: `Vorrei prenotare dal ${d(JUN_S1)} giugno al ${d(addDays(JUN_S1, 7))} giugno per 4 persone.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,
@@ -393,7 +409,7 @@ check("giugno → weeklyRate €500", ctx_june.pricing.weeklyRate, 500);
 
 // Luglio (€800/settimana)
 const ctx_july = buildAgentContext({
-  rawText: "Vorremmo prenotare dal 5 luglio al 12 luglio 2026 per 2 persone.",
+  rawText: `Vorremmo prenotare dal ${d(JUL_S2)} luglio al ${d(JUL_S3)} luglio ${Y7} per 2 persone.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,
@@ -404,7 +420,7 @@ check("luglio sab-sab → €800", ctx_july.pricing.totalPrice, 800);
 
 // Agosto 2 settimane (€1600)
 const ctx_aug2w = buildAgentContext({
-  rawText: "Dal 1 agosto al 15 agosto per 4 persone.",
+  rawText: `Dal ${d(AUG_S1)} agosto al ${d(addDays(AUG_S1, 14))} agosto per 4 persone.`,
   rawMetadata: METADATA_APT1,
   formData: { aptId: "apt1", source: "subito" },
   apartments: APARTMENTS,

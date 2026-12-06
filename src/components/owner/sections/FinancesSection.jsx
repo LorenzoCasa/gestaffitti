@@ -3,7 +3,8 @@ import { CATEGORIES, PAYMENT_TYPES } from "../../../constants";
 import { getPeriodBounds, getPeriodLabel, formatDate } from "../../../utils/dateUtils";
 import { fmtEur, calcOperationalMetrics, calcFiscalMetrics, calcFinalMetrics } from "../../../utils/financeUtils";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 
 export default function FinancesSection({ filteredExpenses, filteredBookings, realApts, aptColor, aptLabel, onAddExpense, onUpdateExpense, onDeleteExpense, onToggleExpensePaid, categories }) {
   const now = new Date();
@@ -45,6 +46,16 @@ export default function FinancesSection({ filteredExpenses, filteredBookings, re
     else setFinYear(y => y + 1);
   }
 
+  // Soft delete con conferma: la spesa resta nel DB ed è recuperabile.
+  async function confirmDeleteExpense(e) {
+    const ok = window.confirm(
+      `Eliminare la spesa "${e.category || e.description || "spesa"}" di €${e.amount} (${aptLabel(e.apt)}, ${formatDate(e.date)})?\n\n` +
+      "La spesa verrà archiviata e nascosta, ma resterà recuperabile."
+    );
+    if (!ok) return;
+    const result = await onDeleteExpense(e.id);
+    if (!result?.ok) alert("Eliminazione non riuscita: " + (result?.error?.message ?? "errore sconosciuto"));
+  }
   function openEdit(e) { setEForm({ ...e, paymentType: "Una tantum", notes: e.notes || "" }); setEditId(e.id); setShowModal(true); }
   function closeModal() { setShowModal(false); setEditId(null); }
 
@@ -402,7 +413,7 @@ export default function FinancesSection({ filteredExpenses, filteredBookings, re
               <div style={{color:"#c96e6e",fontFamily:"'Playfair Display',serif",fontSize:"0.95rem",fontWeight:"700",flexShrink:0}}>−€{e.amount}</div>
               <div style={{display:"flex",gap:"0.28rem",flexShrink:0}}>
                 <button onClick={()=>openEdit(e)} style={{background:"#2a2010",border:"1px solid #3a3020",borderRadius:"6px",padding:"0.22rem 0.4rem",color:"#c9a96e",cursor:"pointer",fontSize:"0.65rem"}}>✏️</button>
-                <button onClick={()=>onDeleteExpense(e.id)} style={{background:"#2a1010",border:"1px solid #3a1010",borderRadius:"6px",padding:"0.22rem 0.4rem",color:"#c96e6e",cursor:"pointer",fontSize:"0.65rem"}}>🗑</button>
+                <button onClick={()=>confirmDeleteExpense(e)} style={{background:"#2a1010",border:"1px solid #3a1010",borderRadius:"6px",padding:"0.22rem 0.4rem",color:"#c96e6e",cursor:"pointer",fontSize:"0.65rem"}}>🗑</button>
               </div>
             </div>
           ))}

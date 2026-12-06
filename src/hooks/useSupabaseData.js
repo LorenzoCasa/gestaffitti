@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient";
 import { APT_ALL, CATEGORIES_FALLBACK } from "../constants";
 import { dbToBooking, bookingToDb } from "../utils/bookingUtils";
+import { selectActive, softDeleteRow, restoreRow, selectDeleted } from "../utils/softDelete";
+import { validateBookingForSave } from "../utils/bookingValidation";
 
 export default function useSupabaseData() {
   const [user, setUser] = useState(null);
@@ -27,8 +29,9 @@ export default function useSupabaseData() {
       }
       setUser({ id: session.user.id, email: session.user.email, role: profile.role });
       const [{ data: bData }, { data: eData }, { data: aptData, error: aptErr }, { data: catData }] = await Promise.all([
-        supabase.from("bookings").select("*").order("checkin"),
-        supabase.from("expenses").select("*").order("date", { ascending: false }),
+        // Soft delete: solo righe attive (deleted_at IS NULL)
+        selectActive(active => active(supabase.from("bookings").select("*")).order("checkin")),
+        selectActive(active => active(supabase.from("expenses").select("*")).order("date", { ascending: false })),
         supabase.from("apartments").select("*").eq("active", true).order("label"),
         supabase.from("expense_categories").select("*").eq("active", true).order("sort_order"),
       ]);
@@ -89,7 +92,6 @@ export default function useSupabaseData() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const expensesWithMeta = expenses.map(e => ({ ...e, paid: e.paid || false, notes: e.notes || "", rate_group: e.rate_group || null }));
@@ -105,14 +107,20 @@ export default function useSupabaseData() {
     if (!error) setApartments(prev => prev.map(a => a.id === apt.id ? apt : a));
   };
   const deleteApartment = async (id) => {
-    // Soft-delete: imposta active=false invece di eliminare, per preservare lo storico
-    const { error } = await supabase.from("apartments").update({ active: false }).eq("id", id);
-    if (!error) setApartments(prev => prev.filter(a => a.id !== id));
+    // Soft-delete: imposta active=false invece di eliminare, per preservare lo storico.
+    // Esito verificato: RLS può far "riuscire" un update su 0 righe.
+    const { data, error } = await supabase.from("apartments").update({ active: false }).eq("id", id).select("id");
+    if (error) return { ok: false, error: { message: error.message } };
+    if (!Array.isArray(data) || data.length !== 1) return { ok: false, error: { message: "Appartamento non trovato o permessi insufficienti." } };
+    setApartments(prev => prev.filter(a => a.id !== id));
+    return { ok: true };
   };
 
   // ── Bookings ─────────────────────────────────
   const addBooking = async (formData) => {
     const row = bookingToDb(formData);
+    const check = validateBookingForSave(row, bookings);
+    if (!check.ok) return { ok: false, error: { message: check.error } };
     const { data, error } = await supabase.from("bookings").insert(row).select().single();
     if (error) return { ok: false, error };
     if (data) setBookings(bs => [...bs, dbToBooking(data)]);
@@ -120,15 +128,34 @@ export default function useSupabaseData() {
   };
   const updateBooking = async (id, formData) => {
     const row = bookingToDb(formData);
+    // Valida date/sovrapposizioni solo se cambiano apt, date o stato: le
+    // modifiche operative (caparra, check-in, note) su dati storici non
+    // devono essere bloccate.
+    const prev = bookings.find(b => b.id === id);
+    const calendarChanged = !prev || prev.apt !== row.apt || prev.checkin !== row.checkin ||
+      prev.checkout !== row.checkout || (prev.status ?? "confirmed") !== row.status;
+    if (calendarChanged) {
+      const check = validateBookingForSave(row, bookings, id);
+      if (!check.ok) return { ok: false, error: { message: check.error } };
+    }
     const { error } = await supabase.from("bookings").update(row).eq("id", id);
     if (error) return { ok: false, error };
     setBookings(bs => bs.map(b => b.id === id ? { ...formData, id, price: Number(formData.price), deposit: Number(formData.deposit) || 0, status: formData.status ?? "confirmed" } : b));
     return { ok: true };
   };
+  // Soft delete: il record resta nel DB (deleted_at) ed è recuperabile.
+  // Lo stato locale viene aggiornato SOLO se il DB conferma l'eliminazione.
   const deleteBooking = async (id) => {
-    await supabase.from("bookings").delete().eq("id", id);
-    setBookings(bs => bs.filter(b => b.id !== id));
+    const result = await softDeleteRow(supabase, "bookings", id);
+    if (result.ok) setBookings(bs => bs.filter(b => b.id !== id));
+    return result;
   };
+  const restoreBooking = async (id) => {
+    const result = await restoreRow(supabase, "bookings", id);
+    if (result.ok) setBookings(bs => [...bs.filter(b => b.id !== id), dbToBooking(result.row)]);
+    return result;
+  };
+  const listDeletedBookings = () => selectDeleted(supabase, "bookings");
   const toggleCleaning = async (id) => {
     const b = bookings.find(x => x.id === id); const newVal = !b.cleaning;
     setBookings(bs => bs.map(x => x.id === id ? { ...x, cleaning: newVal } : x));
@@ -190,10 +217,18 @@ export default function useSupabaseData() {
     setExpenses(es => es.map(x => x.id === id ? { ...x, paid: newVal } : x));
     await supabase.from("expenses").update({ paid: newVal }).eq("id", id);
   };
+  // Soft delete: il record resta nel DB (deleted_at) ed è recuperabile.
   const deleteExpense = async (id) => {
-    await supabase.from("expenses").delete().eq("id", id);
-    setExpenses(es => es.filter(e => e.id !== id));
+    const result = await softDeleteRow(supabase, "expenses", id);
+    if (result.ok) setExpenses(es => es.filter(e => e.id !== id));
+    return result;
   };
+  const restoreExpense = async (id) => {
+    const result = await restoreRow(supabase, "expenses", id);
+    if (result.ok) setExpenses(es => [...es.filter(e => e.id !== id), result.row]);
+    return result;
+  };
+  const listDeletedExpenses = () => selectDeleted(supabase, "expenses");
 
   const handleLogout = async () => { await supabase.auth.signOut(); };
 
@@ -201,9 +236,9 @@ export default function useSupabaseData() {
     user, loading, profileError, aptLoadError, needsPasswordReset,
     bookings, expenses: expensesWithMeta, apartments, categories,
     handleLogout,
-    addBooking, updateBooking, deleteBooking,
+    addBooking, updateBooking, deleteBooking, restoreBooking, listDeletedBookings,
     toggleCleaning, toggleCheckin, toggleDeposit,
-    addExpense, updateExpense, deleteExpense, toggleExpensePaid,
+    addExpense, updateExpense, deleteExpense, restoreExpense, listDeletedExpenses, toggleExpensePaid,
     addApartment, updateApartment, deleteApartment,
   };
 }

@@ -20,6 +20,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { EDGE_HOST_IDENTITY } from "../_shared/hostConfig.ts";
+import { verifyWebhookSecret } from "../_shared/auth.ts";
 
 // ── Tipi ─────────────────────────────────────────────────────────────────────
 
@@ -89,19 +90,11 @@ serve(async (req: Request) => {
   }
 
   // 2. Verifica Bearer token
-  const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
-  if (!webhookSecret) {
-    console.error("WEBHOOK_SECRET non configurato");
-    return json({ error: "Server misconfiguration" }, 500);
-  }
-
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : null;
-
-  if (token !== webhookSecret) {
-    return json({ error: "Unauthorized" }, 401);
+  //    Confronto a tempo costante (_shared/auth.ts).
+  const auth = verifyWebhookSecret(req.headers.get("Authorization"), Deno.env.get("WEBHOOK_SECRET"));
+  if (!auth.ok) {
+    if (auth.status === 500) console.error("WEBHOOK_SECRET non configurato");
+    return json({ error: auth.error }, auth.status);
   }
 
   // 3. Leggi e valida JSON

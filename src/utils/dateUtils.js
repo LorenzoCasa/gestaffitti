@@ -30,3 +30,9 @@ export function getPeriodLabel(tab, month, quarter, year) {
   if (tab === "trimestrale") return `T${quarter + 1} – ${year}`;
   return `${year}`;
 }
+
+// Data ISO (YYYY-MM-DD, UTC) a N giorni da adesso. Helper per evitare
+// chiamate impure (Date.now) direttamente nel render dei componenti.
+export function isoDateFromNow(days = 0) {
+  return new Date(Date.now() + 86400000 * days).toISOString().split("T")[0];
+}

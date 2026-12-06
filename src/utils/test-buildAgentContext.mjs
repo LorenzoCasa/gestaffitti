@@ -6,6 +6,18 @@
 import { buildAgentContext }                        from './buildAgentContext.js';
 import { generateGuestReply }                       from './generateGuestReply.js';
 import { resolveListingFromTitle, extractListingTitle } from './agentListingResolver.js';
+import { addDays, dayOf, futureSummerYear, inferYearLikeParser, nthSaturday, firstWeekdayOnOrAfter } from '../../tests/helpers/relativeDates.js';
+
+// ── Date relative (Fase 0): nessuna data fissa che scade ─────────────────────
+// Y   = prima estate interamente futura → date esplicite (formData)
+// Y8  = anno che il parser assegna ad "agosto" senza anno (inferYear)
+const Y      = futureSummerYear();
+const JUL_S1 = nthSaturday(Y, 7, 1);           // primo sabato di luglio
+const JUL_S2 = addDays(JUL_S1, 7);
+const JUL_S0 = addDays(JUL_S1, -7);            // sabato precedente
+const Y8     = inferYearLikeParser(8);
+const AUG_S1 = nthSaturday(Y8, 8, 1);          // primo sabato di agosto (anno del parser)
+const AUG_S2 = addDays(AUG_S1, 7);
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -14,10 +26,10 @@ const apartments = [
   { id: 'apt2', label: 'Appartamento B', color: '#c96e9e' },
 ];
 
-// apt1 occupato 2025-07-05 → 2025-07-12
+// apt1 occupato JUL_S1 → JUL_S2 (prima settimana sab-sab di luglio)
 // apt2 libero tutto luglio
 const bookings = [
-  { id: 'b1', apt: 'apt1', checkin: '2025-07-05', checkout: '2025-07-12', status: 'confirmed', guest: 'Rossi' },
+  { id: 'b1', apt: 'apt1', checkin: JUL_S1, checkout: JUL_S2, status: 'confirmed', guest: 'Rossi' },
 ];
 
 let pass = 0;
@@ -134,7 +146,7 @@ check('email non cliente → null',
 
 console.log('\n=== Test A: apt1 libero → available ===');
 const ctxA = buildAgentContext({
-  formData: { aptId: 'apt1', source: 'subito', checkin: '2025-06-28', checkout: '2025-07-05', guests: 2 },
+  formData: { aptId: 'apt1', source: 'subito', checkin: JUL_S0, checkout: JUL_S1, guests: 2 },
   apartments, bookings, aptRules: [], inbox: [],
 });
 const replyA = generateGuestReply(ctxA);
@@ -147,7 +159,7 @@ console.log('  reply:\n' + replyA.split('\n').map(l => '    ' + l).join('\n'));
 
 console.log('\n=== Test B: apt1 occupato, apt2 libero → has_alternatives con Appartamento B ===');
 const ctxB = buildAgentContext({
-  formData: { aptId: 'apt1', source: 'subito', checkin: '2025-07-05', checkout: '2025-07-12', guests: 2 },
+  formData: { aptId: 'apt1', source: 'subito', checkin: JUL_S1, checkout: JUL_S2, guests: 2 },
   apartments, bookings, aptRules: [], inbox: [],
 });
 const replyB = generateGuestReply(ctxB);
@@ -163,10 +175,10 @@ console.log('  reply:\n' + replyB.split('\n').map(l => '    ' + l).join('\n'));
 
 console.log('\n=== Test C: apt2 occupato, apt1 libero → has_alternatives con Appartamento A ===');
 const bookingsC = [
-  { id: 'b2', apt: 'apt2', checkin: '2025-07-05', checkout: '2025-07-12', status: 'confirmed', guest: 'Bianchi' },
+  { id: 'b2', apt: 'apt2', checkin: JUL_S1, checkout: JUL_S2, status: 'confirmed', guest: 'Bianchi' },
 ];
 const ctxC = buildAgentContext({
-  formData: { aptId: 'apt2', source: 'subito', checkin: '2025-07-05', checkout: '2025-07-12', guests: 2 },
+  formData: { aptId: 'apt2', source: 'subito', checkin: JUL_S1, checkout: JUL_S2, guests: 2 },
   apartments, bookings: bookingsC, aptRules: [], inbox: [],
 });
 const replyC = generateGuestReply(ctxC);
@@ -181,7 +193,7 @@ console.log('  reply:\n' + replyC.split('\n').map(l => '    ' + l).join('\n'));
 
 console.log('\n=== Test D: aptId vuoto → nessun fallback a apt1 ===');
 const ctxD = buildAgentContext({
-  formData: { aptId: '', source: 'subito', checkin: '2025-07-05', checkout: '2025-07-12', guests: 2 },
+  formData: { aptId: '', source: 'subito', checkin: JUL_S1, checkout: JUL_S2, guests: 2 },
   apartments, bookings, aptRules: [], inbox: [],
 });
 check('inquiry.aptId è stringa vuota', ctxD.inquiry.aptId, '');
@@ -210,13 +222,12 @@ const ctxF = buildAgentContext({
 check('decision.type', ctxF.decision.type, 'needs_info');
 check('non è flexible', String(ctxF.inquiry.isFlexibleDatesRequest), 'false');
 
-// ── Nuovi test: richieste flessibili (agosto 2026) ────────────────────────────
+// ── Nuovi test: richieste flessibili (agosto, anno relativo Y8) ──────────────
 //
-// Sabati di agosto 2026: 1, 8, 15, 22, 29 (01/08/2026 = sabato)
-// apt1 occupato prima settimana: 01/08 → 08/08
+// apt1 occupato prima settimana sab-sab di agosto: AUG_S1 → AUG_S2
 // apt2 libero tutto agosto
 const bookingsAug = [
-  { id: 'ba1', apt: 'apt1', checkin: '2026-08-01', checkout: '2026-08-08', status: 'confirmed', guest: 'Bianchi' },
+  { id: 'ba1', apt: 'apt1', checkin: AUG_S1, checkout: AUG_S2, status: 'confirmed', guest: 'Bianchi' },
 ];
 
 // ── Test G: "due settimane di agosto" → windows nel mese ─────────────────────
@@ -299,22 +310,25 @@ check('position = last',     ctxM.inquiry.requestedWeekPosition, 'last');
 
 // ── Test N: date precise non sabato-sabato → outside_rules ───────────────────
 
-console.log('\n=== Test N: "dal 10 al 17 agosto" → outside_rules (lunedì-lunedì) ===');
+// Lunedì → lunedì (mai sabato-sabato) nell'anno che il parser assegna ad agosto.
+const N_IN  = firstWeekdayOnOrAfter(Y8, 8, 8, 1);
+const N_OUT = addDays(N_IN, 7);
+console.log(`\n=== Test N: "dal ${dayOf(N_IN)} al ${dayOf(N_OUT)} agosto" → outside_rules (lunedì-lunedì) ===`);
 const ctxN = buildAgentContext({
-  rawText: 'Ciao, vorrei dal 10 al 17 agosto per 2 persone',
+  rawText: `Ciao, vorrei dal ${dayOf(N_IN)} al ${dayOf(N_OUT)} agosto per 2 persone`,
   formData: { aptId: 'apt1', source: 'subito' },
   apartments, bookings: [], aptRules: [], inbox: [],
 });
 check('decision.type = outside_rules', ctxN.decision.type, 'outside_rules');
-check('checkin estratto', ctxN.inquiry.checkin, '2026-08-10');
-check('checkout estratto', ctxN.inquiry.checkout, '2026-08-17');
+check('checkin estratto', ctxN.inquiry.checkin, N_IN);
+check('checkout estratto', ctxN.inquiry.checkout, N_OUT);
 check('isFlexible = false (date precise)', String(ctxN.inquiry.isFlexibleDatesRequest), 'false');
 
 // ── Test O: apt1 occupato, apt2 libero → alternativa chiarita ────────────────
 
-console.log('\n=== Test O: apt1 occupato 01/08 → alternativa su apt2 ===');
+console.log(`\n=== Test O: apt1 occupato ${AUG_S1} → alternativa su apt2 ===`);
 const ctxO = buildAgentContext({
-  formData: { aptId: 'apt1', source: 'subito', checkin: '2026-08-01', checkout: '2026-08-08', guests: 3 },
+  formData: { aptId: 'apt1', source: 'subito', checkin: AUG_S1, checkout: AUG_S2, guests: 3 },
   apartments, bookings: bookingsAug, aptRules: [], inbox: [],
 });
 const replyO = generateGuestReply(ctxO);

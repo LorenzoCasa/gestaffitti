@@ -31,6 +31,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyWebhookSecret } from "../_shared/auth.ts";
 import { EDGE_SEASONAL_RATES, EDGE_PEAK_MONTHS, EDGE_VALID_NIGHTS, EDGE_SUBITO_TITLE_MAP, EDGE_HOST_IDENTITY } from "../_shared/hostConfig.ts";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -1004,6 +1005,18 @@ async function upgradeTolLMReply(opts: {
   console.log(`[llm-reply-generator] LLM upgrade completed for decision ${decisionId}`);
 }
 
+// ── Bookings attive (escluse quelle eliminate con soft delete) ─────────────────
+// Se la colonna deleted_at non esiste ancora (migration Fase 0 non applicata,
+// errore Postgres 42703) si ripiega sulla query senza filtro: senza colonna
+// nessuna prenotazione può essere soft-deleted, quindi il risultato è corretto.
+// deno-lint-ignore no-explicit-any
+async function fetchActiveBookings(supabase: any, aptIds: string[]) {
+  const base = () => supabase.from("bookings").select("id,apt,checkin,checkout,status").in("apt", aptIds);
+  const res = await base().is("deleted_at", null);
+  if (res.error && res.error.code === "42703") return await base();
+  return res;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  MAIN HANDLER
 //
@@ -1023,15 +1036,11 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   // ── Auth ────────────────────────────────────────────────────────────────
-  const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
-  if (!webhookSecret) {
-    console.error("[llm-reply-generator] WEBHOOK_SECRET non configurato");
-    return json({ error: "Server misconfiguration" }, 500);
-  }
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-  if (token !== webhookSecret) {
-    return json({ error: "Unauthorized" }, 401);
+  // Bearer WEBHOOK_SECRET, confronto a tempo costante (_shared/auth.ts).
+  const auth = verifyWebhookSecret(req.headers.get("Authorization"), Deno.env.get("WEBHOOK_SECRET"));
+  if (!auth.ok) {
+    if (auth.status === 500) console.error("[llm-reply-generator] WEBHOOK_SECRET non configurato");
+    return json({ error: auth.error }, auth.status);
   }
 
   // ── Env vars ────────────────────────────────────────────────────────────
@@ -1092,13 +1101,47 @@ Deno.serve(async (req: Request) => {
     return json({ result: "accepted", inbox_id: inboxId }, 202);
   }
 
-  // 2. Fetch dati dal DB (in parallelo)
-  const [{ data: bookingsData }, { data: apartmentsData }, { data: aptRulesData }] =
-    await Promise.all([
-      supabase.from("bookings").select("id,apt,checkin,checkout,status"),
-      supabase.from("apartments").select("id,label,color").eq("active", true).order("label"),
-      supabase.from("agent_apt_rules").select("*"),
-    ]);
+  // 2. Isolamento dati (Fase 0): la funzione usa service_role (bypassa RLS),
+  //    quindi DEVE filtrare esplicitamente per il proprietario del messaggio.
+  //    owner_id viene riletto dal DB (non ci si fida del payload) e usato per
+  //    leggere SOLO appartamenti/prenotazioni/regole di quel proprietario.
+  const { data: inboxRow, error: inboxErr } = await supabase
+    .from("agent_inbox")
+    .select("owner_id")
+    .eq("id", inboxId)
+    .maybeSingle();
+  const ownerId: string | null = inboxRow?.owner_id ?? null;
+  if (inboxErr || !ownerId) {
+    console.error(`[llm-reply-generator] owner_id non determinabile per ${inboxId} — nessuna risposta generata (${inboxErr?.message ?? "owner_id nullo"})`);
+    return json({ result: "skipped", reason: "owner_unknown", inbox_id: inboxId }, 202);
+  }
+
+  const { data: apartmentsData, error: aptErr } = await supabase
+    .from("apartments")
+    .select("id,label,color")
+    .eq("owner_id", ownerId)
+    .eq("active", true)
+    .order("label");
+  if (aptErr) {
+    console.error(`[llm-reply-generator] apartments query error for ${inboxId}: ${aptErr.message}`);
+    return json({ result: "skipped", reason: "data_unavailable", inbox_id: inboxId }, 202);
+  }
+  const ownerAptIds: string[] = (apartmentsData ?? []).map((a) => a.id).filter((id) => id !== "all");
+
+  const [bookingsRes, aptRulesRes] = ownerAptIds.length === 0
+    ? [{ data: [], error: null }, { data: [], error: null }]
+    : await Promise.all([
+        fetchActiveBookings(supabase, ownerAptIds),
+        supabase.from("agent_apt_rules").select("*").in("apt_id", ownerAptIds),
+      ]);
+  // Fail closed: senza calendario affidabile NON si genera una risposta
+  // (altrimenti il motore direbbe "disponibile" su un calendario vuoto).
+  if (bookingsRes.error || aptRulesRes.error) {
+    console.error(`[llm-reply-generator] bookings/rules query error for ${inboxId}: ${bookingsRes.error?.message ?? aptRulesRes.error?.message}`);
+    return json({ result: "skipped", reason: "data_unavailable", inbox_id: inboxId }, 202);
+  }
+  const bookingsData = bookingsRes.data as Booking[] | null;
+  const aptRulesData = aptRulesRes.data as AptRule[] | null;
 
   const bookings: Booking[] = (bookingsData ?? []).map((b) => ({
     id: b.id,
@@ -1111,9 +1154,15 @@ Deno.serve(async (req: Request) => {
   const aptRules: AptRule[] = aptRulesData ?? [];
 
   // 3. Resolve apt_id
-  const aptId = record.apt_id ||
+  //    Un apt_id che non appartiene al proprietario del messaggio viene scartato
+  //    (nessun fallback silenzioso su appartamenti di altri owner).
+  const candidateAptId = record.apt_id ||
     resolveListingFromTitle(extractListingTitle(rawMetadata), apartments) ||
     "";
+  const aptId = ownerAptIds.includes(candidateAptId) ? candidateAptId : "";
+  if (candidateAptId && !aptId) {
+    console.warn(`[llm-reply-generator] apt_id ${candidateAptId} non appartiene all'owner del messaggio ${inboxId} — ignorato`);
+  }
 
   console.log(`[llm-reply-generator] apt_id resolved: ${aptId || "(unknown)"}`);
 

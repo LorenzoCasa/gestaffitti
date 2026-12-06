@@ -47,7 +47,7 @@ function buildSuggestions(anchorCheckin, validNights) {
 export function checkStayRules(
   checkin,
   checkout,
-  { isFullMonth = false, fullMonthNum = null } = {},
+  { isFullMonth = false } = {},
   hostConfig = DEFAULT_HOST_CONFIG,
 ) {
   const { peakMonths, validNights, checkInDayOfWeek = 6 } = hostConfig.stayRules;

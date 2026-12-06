@@ -10,7 +10,6 @@ import AgentChat from "../../agent/AgentChat";
 
 export default function AgentSection({ apartments, bookings, user }) {
   const realApts = apartments.filter(a => a.id !== "all");
-  const [mode, setMode] = useState("chat");
   const [showDebug, setShowDebug] = useState(false);
 
   const {

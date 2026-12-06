@@ -2,7 +2,8 @@ import { useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import { COLOR_PALETTE } from "../../../constants";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 
 export default function SettingsSection({ user, realApts, bookings, onAddApartment, onUpdateApartment, onDeleteApartment, categories }) {
   const [aptModal, setAptModal] = useState(null);
@@ -40,9 +41,12 @@ export default function SettingsSection({ user, realApts, bookings, onAddApartme
     else onUpdateApartment({ ...aptForm, label: aptForm.label.trim() });
     setAptModal(null);
   }
-  function deleteApt(id) {
+  async function deleteApt(id) {
     if (bookings.some(b => b.apt === id)) { alert("Impossibile eliminare: ci sono prenotazioni associate."); return; }
-    onDeleteApartment(id);
+    const label = realApts.find(a => a.id === id)?.label ?? id;
+    if (!window.confirm(`Disattivare l'appartamento "${label}"?\n\nVerrà nascosto dall'app ma resterà nel database (recuperabile).`)) return;
+    const result = await onDeleteApartment(id);
+    if (result && !result.ok) alert("Eliminazione non riuscita: " + (result.error?.message ?? "errore sconosciuto"));
   }
 
   return (

@@ -4,6 +4,7 @@ import { resolveListingFromTitle, extractListingTitle } from "../../../utils/age
 import { buildAgentContext } from "../../../utils/buildAgentContext";
 import { generateGuestReply } from "../../../utils/generateGuestReply";
 import { groupInboxByThread } from "../../../utils/groupInboxByThread";
+import { selectSafeReply, REPLY_BLOCK_REASONS, REPLY_STALE_REASONS } from "../../../utils/messageReplyGuard";
 
 const STATUS_COLORS = {
   new: "#c9a96e", processing: "#6ea0c9", replied: "#6ec99a",
@@ -96,7 +97,8 @@ function ConversationCard({ thread, apartments, bookings, aptRules, decisions, o
     item.parsed_apt_id ??
     "";
 
-  const unrecognized = !aptId && !!candidateTitle;
+  // Solo appartamenti dell'owner: nessun fallback silenzioso.
+  const aptRecognized = !!aptId && realApts.some(a => a.id === aptId);
 
   let context = null;
   try {
@@ -118,18 +120,22 @@ function ConversationCard({ thread, apartments, bookings, aptRules, decisions, o
     console.error("[ConversationCard] buildAgentContext:", e);
   }
 
-  const templateText = context ? generateGuestReply(context) : null;
+  const templateText = context && aptRecognized ? generateGuestReply(context) : null;
 
-  // Cerca la risposta suggerita salvata in agent_decisions dall'LLM
+  // Risposta salvata in agent_decisions (LLM o deterministica lato Edge)
   const agentDecision = decisions?.find(d => d.inbox_id === item.id);
-  const llmText       = agentDecision?.suggested_text || null;
-  const isLlmGenerated = llmText && !agentDecision?.payload?.llm_failed;
 
-  // Testo base: LLM se disponibile, altrimenti template deterministico
-  const responseText = llmText ?? templateText;
+  // Fase 0: mostra/copia solo testo coerente con il calendario ATTUALE e
+  // riferito a un appartamento riconosciuto (vedi utils/messageReplyGuard.js).
+  const safeReply = selectSafeReply({ aptId, realApts, context, agentDecision, templateText });
+  const isLlmGenerated = safeReply.source === "stored" && !agentDecision?.payload?.llm_failed;
+
+  // Testo base verificato
+  const responseText = safeReply.text;
 
   // Testo effettivamente mostrato: priorità all'eventuale modifica locale dell'owner
-  const displayText  = localText ?? responseText;
+  // (mai se la risposta è bloccata: appartamento non riconosciuto / contesto non valido)
+  const displayText  = safeReply.blockedReason ? null : (localText ?? responseText);
   // Considera modified solo se il testo è davvero cambiato rispetto al suggerimento originale
   const wasModified  = localText !== null && localText !== responseText;
 
@@ -225,20 +231,33 @@ function ConversationCard({ thread, apartments, bookings, aptRules, decisions, o
           <span style={{ fontSize: "0.72rem", color: apt.color ?? "#c9a96e", fontWeight: "700" }}>
             🏠 {apt.label}
           </span>
-        ) : unrecognized ? (
+        ) : (
           <span style={{ fontSize: "0.68rem", color: "#c96e6e" }}>⚠️ Appartamento non riconosciuto</span>
-        ) : null}
+        )}
         {periodText && <span style={{ fontSize: "0.68rem", color: "#8a7a60" }}>📅 {periodText}</span>}
         {guests     && <span style={{ fontSize: "0.68rem", color: "#8a7a60" }}>👤 {guests} ospiti</span>}
-        {avail && checkin && (
+        {aptRecognized && avail && checkin && (
           <span style={{ fontSize: "0.68rem", fontWeight: "700", color: avail.isAvailable ? "#6ec99a" : "#c96e6e" }}>
             {avail.isAvailable ? "✓ Libero" : "✗ Occupato"}
           </span>
         )}
-        {pricing?.totalPrice != null && checkin && !context?.stayRules?.isFullMonth && (
+        {aptRecognized && pricing?.totalPrice != null && checkin && !context?.stayRules?.isFullMonth && (
           <span style={{ fontSize: "0.7rem", color: "#c9a96e", fontWeight: "600" }}>€{pricing.totalPrice}</span>
         )}
       </div>
+
+      {/* ── Risposta bloccata / risposta salvata superata dal calendario ── */}
+      {safeReply.blockedReason && (
+        <div style={{ fontSize: "0.68rem", color: "#c96e6e", marginBottom: "0.55rem" }}>
+          ⚠️ {REPLY_BLOCK_REASONS[safeReply.blockedReason]}
+        </div>
+      )}
+      {!safeReply.blockedReason && safeReply.staleReasons.length > 0 && agentDecision?.suggested_text && (
+        <div style={{ fontSize: "0.63rem", color: "#c9c96e", marginBottom: "0.35rem" }}>
+          ⚠️ {REPLY_STALE_REASONS[safeReply.staleReasons[0]]}: la risposta salvata è stata nascosta
+          {responseText ? " e sostituita con una ricalcolata sul calendario attuale." : "."}
+        </div>
+      )}
 
       {/* ── Risposta suggerita / editabile ── */}
       {responseText && (

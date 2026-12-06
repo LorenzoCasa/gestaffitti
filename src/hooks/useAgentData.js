@@ -1,32 +1,52 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../supabaseClient";
+import { selectActive, softDeleteRow, restoreRow } from "../utils/softDelete";
+
+function fetchAgentTables() {
+  return Promise.all([
+    supabase.from("agent_inbox")     .select("*").order("created_at", { ascending: false }),
+    supabase.from("agent_decisions") .select("*").order("created_at", { ascending: false }),
+    selectActive(active => active(supabase.from("agent_apt_rules").select("*")).order("apt_id")),
+  ]);
+}
 
 export default function useAgentData(user) {
   const [inbox,        setInbox]        = useState([]);
   const [decisions,    setDecisions]    = useState([]);
   const [aptRules,     setAptRules]     = useState([]);
-  const [agentLoading, setAgentLoading] = useState(false);
+  const [refreshing,   setRefreshing]   = useState(false);
+  // user per cui il caricamento iniziale è completato: finché non coincide
+  // con l'utente corrente, agentLoading è true (derivato, niente setState
+  // sincrono dentro useEffect).
+  const [loadedUser,   setLoadedUser]   = useState(null);
+  const agentLoading = refreshing || (!!user && loadedUser !== user);
 
   // ── Load all agent tables ────────────────────────────────────────────────────
-  const loadAgentData = useCallback(async () => {
-    if (!user) return;
-    setAgentLoading(true);
-    const [
-      { data: ibData },
-      { data: dcData },
-      { data: arData },
-    ] = await Promise.all([
-      supabase.from("agent_inbox")     .select("*").order("created_at", { ascending: false }),
-      supabase.from("agent_decisions") .select("*").order("created_at", { ascending: false }),
-      supabase.from("agent_apt_rules") .select("*").order("apt_id"),
-    ]);
+  const applyAgentData = useCallback(([{ data: ibData }, { data: dcData }, { data: arData }]) => {
     if (ibData) setInbox(ibData);
     if (dcData) setDecisions(dcData);
     if (arData) setAptRules(arData);
-    setAgentLoading(false);
-  }, [user]);
+  }, []);
 
-  useEffect(() => { loadAgentData(); }, [loadAgentData]);
+  // Ricarica manuale (API pubblica invariata)
+  const loadAgentData = useCallback(async () => {
+    if (!user) return;
+    setRefreshing(true);
+    applyAgentData(await fetchAgentTables());
+    setRefreshing(false);
+  }, [user, applyAgentData]);
+
+  // Caricamento iniziale / cambio utente
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchAgentTables().then(results => {
+      if (cancelled) return;
+      applyAgentData(results);
+      setLoadedUser(user);
+    });
+    return () => { cancelled = true; };
+  }, [user, applyAgentData]);
 
   // ── agent_inbox ──────────────────────────────────────────────────────────────
 
@@ -122,12 +142,19 @@ export default function useAgentData(user) {
       ...ruleFields,
       updated_at: new Date().toISOString(),
     };
-    const { data, error } = await supabase
+    const { data: upserted, error } = await supabase
       .from("agent_apt_rules")
       .upsert(row, { onConflict: "apt_id,source" })
       .select()
       .single();
     if (error) { console.error("[agent_apt_rules] upsert:", error.message); return null; }
+    // Se la regola (apt_id, source) era stata eliminata (soft delete), la riattiva.
+    let data = upserted;
+    if (upserted?.deleted_at) {
+      const restored = await restoreRow(supabase, "agent_apt_rules", upserted.id);
+      if (!restored.ok) { console.error("[agent_apt_rules] restore:", restored.error.message); return null; }
+      data = restored.row;
+    }
     if (data)
       setAptRules(prev => {
         const exists = prev.some(r => r.apt_id === aptId && r.source === source);
@@ -138,9 +165,11 @@ export default function useAgentData(user) {
     return data;
   };
 
+  // Soft delete (Fase 0): mai DELETE fisico; esito verificato.
   const deleteAptRule = async (id) => {
-    const { error } = await supabase.from("agent_apt_rules").delete().eq("id", id);
-    if (!error) setAptRules(prev => prev.filter(r => r.id !== id));
+    const result = await softDeleteRow(supabase, "agent_apt_rules", id);
+    if (result.ok) setAptRules(prev => prev.filter(r => r.id !== id));
+    return result;
   };
 
   // ── Public API ───────────────────────────────────────────────────────────────

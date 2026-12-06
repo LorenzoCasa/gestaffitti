@@ -2,7 +2,8 @@ import { useState } from "react";
 import { PLATFORMS, COMMISSIONS } from "../../../constants";
 import { formatDate, nightCount } from "../../../utils/dateUtils";
 import Modal from "../../shared/Modal";
-import Field, { iS, btnP } from "../../shared/Field";
+import Field from "../../shared/Field";
+import { iS, btnP } from "../../shared/fieldStyles";
 import DateRangePicker from "../../shared/DateRangePicker";
 
 export default function BookingsSection({ filteredBookings, realApts, aptColor, aptLabel, today, onAddBooking, onUpdateBooking, onDeleteBooking, onToggleDeposit }) {
@@ -33,8 +34,22 @@ export default function BookingsSection({ filteredBookings, realApts, aptColor, 
   function openEdit(b) { setBForm({ ...b }); setEditId(b.id); setShowModal(true); }
   function closeModal() { setShowModal(false); setEditId(null); }
 
+  // Soft delete con conferma: il record resta nel DB ed è recuperabile.
+  async function confirmDeleteBooking(b) {
+    const ok = window.confirm(
+      `Eliminare la prenotazione di ${b.guest || "ospite"} (${aptLabel(b.apt)}, ${formatDate(b.checkin)} → ${formatDate(b.checkout)})?\n\n` +
+      "La prenotazione verrà archiviata e liberata dal calendario, ma resterà recuperabile."
+    );
+    if (!ok) return;
+    const result = await onDeleteBooking(b.id);
+    if (!result?.ok) alert("Eliminazione non riuscita: " + (result?.error?.message ?? "errore sconosciuto"));
+  }
+
   async function saveBooking() {
-    if (!bForm.guest || !bForm.checkin || !bForm.checkout) return;
+    if (!bForm.guest || !bForm.checkin || !bForm.checkout) {
+      alert("Compila nome ospite, check-in e check-out.");
+      return;
+    }
     const rawDep = bForm.deposit;
     const deposit = (rawDep === "" || rawDep === null || rawDep === undefined)
       ? 0
@@ -98,7 +113,6 @@ export default function BookingsSection({ filteredBookings, realApts, aptColor, 
           {displayed.map(b => {
             const nights = nightCount(b.checkin, b.checkout);
             const isActive = b.checkin <= today && b.checkout > today;
-            const isPast = b.checkout <= today;
             return (
               <div key={b.id} style={{background:"#120f0a",border:"1px solid #2a2010",borderRadius:"12px",padding:"0.85rem 0.9rem",borderLeft:`3px solid ${aptColor(b.apt)}`}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"0.5rem"}}>
@@ -128,7 +142,7 @@ export default function BookingsSection({ filteredBookings, realApts, aptColor, 
                     <div style={{color:"#5a4a30",fontSize:"0.62rem",marginBottom:"0.35rem"}}>€{nights?Math.round(b.price/nights):0}/n</div>
                     <div style={{display:"flex",gap:"0.3rem"}}>
                       <button onClick={()=>openEdit(b)} style={{background:"#2a2010",border:"1px solid #3a3020",borderRadius:"6px",padding:"0.25rem 0.45rem",color:"#c9a96e",cursor:"pointer",fontSize:"0.68rem"}}>✏️</button>
-                      <button onClick={()=>onDeleteBooking(b.id)} style={{background:"#2a1010",border:"1px solid #3a1010",borderRadius:"6px",padding:"0.25rem 0.45rem",color:"#c96e6e",cursor:"pointer",fontSize:"0.68rem"}}>🗑</button>
+                      <button onClick={()=>confirmDeleteBooking(b)} style={{background:"#2a1010",border:"1px solid #3a1010",borderRadius:"6px",padding:"0.25rem 0.45rem",color:"#c96e6e",cursor:"pointer",fontSize:"0.68rem"}}>🗑</button>
                     </div>
                   </div>
                 </div>

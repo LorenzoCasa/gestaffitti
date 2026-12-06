@@ -30,16 +30,6 @@ function itDate(iso) {
   return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`;
 }
 
-function fmtAlternatives(alternatives) {
-  if (!alternatives?.items?.length) return '';
-  const lines = alternatives.items.map(a => {
-    const price = a.pricing?.totalPrice != null ? `, €${a.pricing.totalPrice}` : '';
-    const apt   = a.aptLabel ? ` — ${a.aptLabel}` : '';
-    return `  📅 ${itDate(a.checkin)} – ${itDate(a.checkout)} (${a.nights} notti${apt}${price})`;
-  });
-  return '\n\nPeriodi alternativi disponibili:\n' + lines.join('\n');
-}
-
 // ── Templates ─────────────────────────────────────────────────────────────────
 
 const TEMPLATES = {
@@ -97,7 +87,7 @@ Cordiali saluti`;
     return `Salve,\nla ringraziamo per la sua richiesta.\n${body}\n\nLe interessa una di queste soluzioni?\nCordiali saluti`;
   },
 
-  outside_rules({ inquiry, stayRules, alternatives }) {
+  outside_rules({ alternatives }) {
     // Only show calendar-verified alternatives — suggestedValidRanges is a pure date calculation,
     // not checked against the calendar, so it can propose already-booked dates.
     let altLines = [];
@@ -130,7 +120,7 @@ Cordiali saluti`;
 
   needs_info({ inquiry, apartment }) {
     const {
-      requestedMonth, requestedNights, requestedWeekPosition,
+      requestedMonth, requestedNights,
       isFlexibleDatesRequest, monthWindows,
     } = inquiry;
 
