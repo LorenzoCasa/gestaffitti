@@ -4,6 +4,16 @@ on:
   pull_request:
     branches:
       - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -13,17 +23,33 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      # Node 22 (>= 22.18): necessario per importare i moduli .ts delle
+      # Edge Functions nei test (type stripping nativo di Node).
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
       - name: Build
         run: npm run build
 
-      - name: Test
-        run: npm test --if-present
+      - name: Unit tests (node --test tests/*.test.js)
+        run: npm test
+
+      # Guard di sicurezza espliciti (girano anche dentro gli step generali,
+      # qui sono separati per renderli visibili nel riepilogo della CI).
+      - name: Guard H13 — nessun dato host hardcoded (motore)
+        run: node src/utils/test-hostConfig.mjs
+
+      - name: Guard Edge Functions — auth obbligatoria, isolamento owner, H13-EDGE
+        run: node --test tests/edgeFunctionGuards.test.js tests/edgeAuth.test.js
+
+      - name: Test scripts (tutti i test-*.mjs in src/utils e supabase/functions)
+        run: npm run test:scripts

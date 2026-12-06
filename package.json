@@ -8,7 +8,9 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:scripts": "node scripts/run-test-scripts.mjs",
+    "test:all": "npm test && npm run test:scripts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
