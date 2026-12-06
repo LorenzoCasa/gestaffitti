@@ -1140,8 +1140,8 @@ Deno.serve(async (req: Request) => {
     console.error(`[llm-reply-generator] bookings/rules query error for ${inboxId}: ${bookingsRes.error?.message ?? aptRulesRes.error?.message}`);
     return json({ result: "skipped", reason: "data_unavailable", inbox_id: inboxId }, 202);
   }
-  const bookingsData = bookingsRes.data;
-  const aptRulesData = aptRulesRes.data;
+  const bookingsData = bookingsRes.data as Booking[] | null;
+  const aptRulesData = aptRulesRes.data as AptRule[] | null;
 
   const bookings: Booking[] = (bookingsData ?? []).map((b) => ({
     id: b.id,
