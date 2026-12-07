@@ -52,7 +52,7 @@ const FILTERED_SECTIONS = ["oggi", "prenotazioni", "spese"];
 // ────────────────────────────────────────────
 //  OWNER VIEW
 // ────────────────────────────────────────────
-function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDeleteBooking,onToggleCleaning,onToggleCheckin,onToggleDeposit,onAddExpense,onUpdateExpense,onDeleteExpense,onToggleExpensePaid,onLogout,apartments,onAddApartment,onUpdateApartment,onDeleteApartment,categories,inbox,decisions,aptRules,agentLoading,updateInboxStatus,markThreadReplied,markDecisionSent,approveDecision}) {
+function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDeleteBooking,onToggleCleaning,onToggleCheckin,onToggleDeposit,onToggleBalance,onAddExpense,onUpdateExpense,onDeleteExpense,onToggleExpensePaid,onLogout,apartments,onAddApartment,onUpdateApartment,onDeleteApartment,categories,inbox,decisions,aptRules,agentLoading,updateInboxStatus,markThreadReplied,markDecisionSent,approveDecision}) {
   // Colori/etichette per le sezioni legacy (stile invariato)
   const aptColor=(id)=>{ if(id==="property") return "#8a7a60"; return apartments.find(a=>a.id===id)?.color||"#c9a96e"; };
   const aptLabel=(id)=>{ if(id==="property") return "Immobile / Comune"; return apartments.find(a=>a.id===id)?.label||id; };
@@ -195,6 +195,7 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
             onUpdateBooking={onUpdateBooking}
             onDeleteBooking={onDeleteBooking}
             onToggleDeposit={onToggleDeposit}
+            onToggleBalance={onToggleBalance}
             onOpenMessages={()=>{ setSheet(null); setSection("messaggi"); setMessageView("inbox"); }}
           />
         );
@@ -276,7 +277,7 @@ export default function App() {
     bookings, expenses, apartments, categories,
     handleLogout,
     addBooking, updateBooking, deleteBooking,
-    toggleCleaning, toggleCheckin, toggleDeposit,
+    toggleCleaning, toggleCheckin, toggleDeposit, toggleBalance,
     addExpense, updateExpense, deleteExpense, toggleExpensePaid,
     addApartment, updateApartment, deleteApartment,
   } = useSupabaseData();
@@ -298,7 +299,7 @@ export default function App() {
     <OwnerView
       user={user} bookings={bookings} expenses={expenses}
       onAddBooking={addBooking} onUpdateBooking={updateBooking} onDeleteBooking={deleteBooking}
-      onToggleCleaning={toggleCleaning} onToggleCheckin={toggleCheckin} onToggleDeposit={toggleDeposit}
+      onToggleCleaning={toggleCleaning} onToggleCheckin={toggleCheckin} onToggleDeposit={toggleDeposit} onToggleBalance={toggleBalance}
       onAddExpense={addExpense} onUpdateExpense={updateExpense} onDeleteExpense={deleteExpense} onToggleExpensePaid={toggleExpensePaid}
       onLogout={handleLogout}
       apartments={apartments} onAddApartment={addApartment} onUpdateApartment={updateApartment} onDeleteApartment={deleteApartment}

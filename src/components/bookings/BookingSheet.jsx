@@ -13,10 +13,10 @@ import DateRangePicker from "../shared/DateRangePicker";
  */
 export default function BookingSheet({
   booking, realApts, today, aptTone, aptLabel, toReply = false,
-  onClose, onAddBooking, onUpdateBooking, onDeleteBooking, onToggleDeposit, onOpenMessages,
+  onClose, onAddBooking, onUpdateBooking, onDeleteBooking, onToggleDeposit, onToggleBalance, onOpenMessages,
 }) {
   const isNew = !booking;
-  const emptyBooking = { apt: realApts[0]?.id || "apt1", guest: "", email: "", phone: "", checkin: "", checkout: "", price: "", deposit: "", depositPaid: false, platform: "Airbnb", notes: "", cleaning: false, checkinDone: false };
+  const emptyBooking = { apt: realApts[0]?.id || "apt1", guest: "", email: "", phone: "", checkin: "", checkout: "", price: "", deposit: "", depositPaid: false, balancePaid: false, platform: "Airbnb", notes: "", cleaning: false, checkinDone: false };
   const [mode, setMode] = useState(isNew ? "edit" : "view");
   const [bForm, setBForm] = useState(isNew ? emptyBooking : { ...booking });
   const [saving, setSaving] = useState(false);
@@ -68,9 +68,6 @@ export default function BookingSheet({
         footer={<>
           <Button variant="danger" onClick={() => confirmDeleteBooking(b)}>Elimina</Button>
           <span className="ga-spacer" />
-          {money.deposit > 0 && (
-            <Button onClick={() => onToggleDeposit(b.id)}>{b.depositPaid ? "Caparra non ricevuta" : "Caparra ricevuta"}</Button>
-          )}
           <Button variant="primary" onClick={() => { setBForm({ ...b }); setMode("edit"); }}>Modifica</Button>
         </>}
       >
@@ -88,10 +85,21 @@ export default function BookingSheet({
         <KeyValue label="Check-out">{longDate(b.checkout)}</KeyValue>
         <KeyValue label="Prezzo a notte">{n ? eurLabel(Math.round(money.price / n)) : "—"}</KeyValue>
         <KeyValue label="Caparra">{money.deposit > 0 ? `${eurLabel(money.deposit)} · ${money.depositPaid ? "ricevuta" : "da ricevere"}` : "—"}</KeyValue>
-        <KeyValue label="Saldo">{money.balance > 0 ? eurLabel(money.balance) : "—"}</KeyValue>
+        <KeyValue label="Saldo">{money.balancePaid ? "Saldato" : (money.balance > 0 ? `${eurLabel(money.balance)} · da ricevere` : "—")}</KeyValue>
         {b.email && <KeyValue label="Email"><a href={`mailto:${b.email}`}>{b.email}</a></KeyValue>}
         {b.phone && <KeyValue label="Telefono"><a href={`tel:${b.phone}`}>{b.phone}</a></KeyValue>}
         {b.notes && <KeyValue label="Note">{b.notes}</KeyValue>}
+
+        {(money.deposit > 0 || money.price > 0) && (
+          <div className="ga-pill-row" style={{ marginTop: "var(--ga-s-4)" }}>
+            {money.deposit > 0 && (
+              <Button variant="quiet" onClick={() => onToggleDeposit(b.id)}>{b.depositPaid ? "Segna caparra da ricevere" : "Segna caparra ricevuta"}</Button>
+            )}
+            {money.price > 0 && (
+              <Button variant="quiet" onClick={() => onToggleBalance(b.id)}>{b.balancePaid ? "Segna saldo da ricevere" : "Segna saldo ricevuto"}</Button>
+            )}
+          </div>
+        )}
 
         {toReply && onOpenMessages && (
           <div style={{ marginTop: "var(--ga-s-4)" }}>
@@ -166,6 +174,10 @@ export default function BookingSheet({
       <label className="ga-check">
         <input type="checkbox" checked={!!bForm.depositPaid} onChange={() => set({ depositPaid: !bForm.depositPaid })} />
         Caparra già ricevuta
+      </label>
+      <label className="ga-check">
+        <input type="checkbox" checked={!!bForm.balancePaid} onChange={() => set({ balancePaid: !bForm.balancePaid })} />
+        Saldo già ricevuto
       </label>
       <Field label="Note" htmlFor="bk-notes">
         <textarea id="bk-notes" className="ga-input" value={bForm.notes} onChange={e => set({ notes: e.target.value })} placeholder="Note" />

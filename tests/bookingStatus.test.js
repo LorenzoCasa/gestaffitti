@@ -28,8 +28,18 @@ test("pagamento: caparra da ricevere, saldo da ricevere, caparra ricevuta", () =
 });
 
 test("breakdown importi", () => {
-  assert.deepEqual(paymentBreakdown(b("a", TODAY, "2026-07-18", { depositPaid: true })), { price: 800, deposit: 300, depositPaid: true, balance: 500 });
+  assert.deepEqual(paymentBreakdown(b("a", TODAY, "2026-07-18", { depositPaid: true })), { price: 800, deposit: 300, depositPaid: true, balancePaid: false, balance: 500 });
   assert.equal(paymentBreakdown(b("a", TODAY, "2026-07-18", { price: "" })).balance, 0);
+  assert.equal(paymentBreakdown(b("a", TODAY, "2026-07-18", { balancePaid: true })).balancePaid, true);
+});
+
+test("pagamento: saldo segnato come incassato → Saldato", () => {
+  // Con balancePaid la prenotazione risulta saldata, non più "da ricevere".
+  const paid = paymentState(b("a", "2026-07-18", "2026-07-25", { depositPaid: true, balancePaid: true }), TODAY);
+  assert.equal(paid.key, "balance_paid");
+  assert.equal(paid.tone, "ok");
+  // Senza balancePaid resta "Saldo da ricevere".
+  assert.equal(paymentState(b("a", "2026-07-18", "2026-07-25", { depositPaid: true }), TODAY).key, "balance_due");
 });
 
 test("da rispondere: solo conversazioni nuove collegate a una prenotazione", () => {

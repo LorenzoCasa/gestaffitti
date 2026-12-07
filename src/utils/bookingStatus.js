@@ -5,8 +5,9 @@
  * esistenti di bookings (status, price, deposit, deposit_paid, date) e dal
  * collegamento agent_inbox.booking_id per "da rispondere".
  *
- * Nota: il database non traccia il saldo ricevuto. "Saldo da ricevere" è
- * quindi dedotto: totale − caparra ricevuta, finché il soggiorno non è finito.
+ * Il saldo incassato è tracciato esplicitamente (bookings.balance_paid). Quando
+ * è segnato, la prenotazione risulta saldata; altrimenti "Saldo da ricevere" è
+ * il totale − caparra ricevuta, finché il soggiorno non è finito.
  */
 
 import { groupInboxByThread } from "./groupInboxByThread.js";
@@ -43,6 +44,9 @@ export function paymentState(b, today) {
     return { key: "deposit_due", label: "Caparra da ricevere", tone: "pending", amount: deposit };
   }
   const balance = Math.max(0, price - (b.depositPaid ? deposit : 0));
+  if (b.balancePaid && price > 0) {
+    return { key: "balance_paid", label: "Saldato", tone: "ok", amount: price };
+  }
   if (balance > 0 && b.checkout > today) {
     return { key: "balance_due", label: "Saldo da ricevere", tone: "pending", amount: balance };
   }
@@ -57,7 +61,7 @@ export function paymentBreakdown(b) {
   const price = money(b.price);
   const deposit = money(b.deposit);
   const received = b.depositPaid ? deposit : 0;
-  return { price, deposit, depositPaid: !!b.depositPaid, balance: Math.max(0, price - received) };
+  return { price, deposit, depositPaid: !!b.depositPaid, balancePaid: !!b.balancePaid, balance: Math.max(0, price - received) };
 }
 
 /**
