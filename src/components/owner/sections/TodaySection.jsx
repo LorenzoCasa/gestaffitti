@@ -28,7 +28,7 @@ const eur = (n) => Number(n || 0).toLocaleString("it-IT", { maximumFractionDigit
 export default function TodaySection({
   bookings, inbox, agentLoading, aptIds, today,
   aptTone, aptLabel,
-  onToggleCheckin, onToggleCleaning, onToggleDeposit, onNavigate,
+  onToggleCheckin, onToggleCleaning, onToggleDeposit, onNavigate, headerAside,
 }) {
   const o = buildTodayOverview({ bookings, inbox, aptIds, today });
 
@@ -40,7 +40,7 @@ export default function TodaySection({
 
   return (
     <div>
-      <PageHeader title="Oggi" subtitle={dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)} />
+      <PageHeader title="Oggi" subtitle={dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)} aside={headerAside} />
 
       <StatGrid>
         <StatTile

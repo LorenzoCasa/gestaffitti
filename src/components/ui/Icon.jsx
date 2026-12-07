@@ -11,6 +11,10 @@ const PATHS = {
   euro: <><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5" /><path d="M4.5 10.5h8M4.5 13.5h8" /></>,
   guest: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
   check: <path d="M5 12.5 10 17.5 19 7" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  chevronLeft: <path d="M14.5 6 8.5 12l6 6" />,
+  chevronRight: <path d="M9.5 6l6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   logout: <><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14" /><path d="M15 12H4M8 8l-4 4 4 4" /></>,
 };
 

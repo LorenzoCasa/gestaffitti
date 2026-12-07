@@ -11,6 +11,7 @@ import FinancesSection from "./components/owner/sections/FinancesSection";
 import MessaggiSection from "./components/owner/sections/MessaggiSection";
 import ManagerAgentSection from "./components/owner/sections/ManagerAgentSection";
 import CalendarSection from "./components/owner/sections/CalendarSection";
+import BookingSheet from "./components/bookings/BookingSheet";
 import TodaySection from "./components/owner/sections/TodaySection";
 import AppShell from "./components/shell/AppShell";
 import { PageHeader, Segmented, Button, Icon } from "./components/ui";
@@ -19,6 +20,7 @@ import useAgentData from "./hooks/useAgentData";
 import useTheme from "./design/useTheme";
 import { aptTone as resolveAptTone } from "./design/aptTone";
 import { groupInboxByThread } from "./utils/groupInboxByThread";
+import { bookingIdsToReply } from "./utils/bookingStatus";
 import { localIsoDate } from "./utils/todayOverview";
 
 const NAV = [
@@ -63,8 +65,11 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
   const [section,setSection]=useState("oggi");
   const [bookingView,setBookingView]=useState("elenco");
   const [messageView,setMessageView]=useState("inbox");
+  // Pannello prenotazione: null | { id } (dettaglio) | { isNew: true }
+  const [sheet,setSheet]=useState(null);
 
   const threadsToReply=groupInboxByThread(inbox??[]).filter(t=>t.hasNewMessages).length;
+  const toReplyIds=bookingIdsToReply(inbox??[]);
 
   const filtered=(arr)=>activeFilter==="all"?arr:arr.filter(x=>x.apt===activeFilter);
   const filteredBookings=filtered(bookings).sort((a,b)=>a.checkin>b.checkin?1:-1);
@@ -102,8 +107,6 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
         </div>
       )}
 
-      {aptFilter&&<div className="ga-toolbar">{aptFilter}</div>}
-
       {/* OGGI */}
       {section==="oggi"&&(
         <TodaySection
@@ -118,51 +121,89 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
           onToggleCleaning={onToggleCleaning}
           onToggleDeposit={onToggleDeposit}
           onNavigate={setSection}
+          headerAside={aptFilter}
         />
       )}
 
       {/* PRENOTAZIONI (elenco, calendario, ospiti, operazioni) */}
       {section==="prenotazioni"&&(
         <>
-          <PageHeader title="Prenotazioni" aside={<Segmented ariaLabel="Vista prenotazioni" value={bookingView} onChange={setBookingView} options={BOOKING_VIEWS}/>}/>
-          <div className="ga-legacy">
-            {bookingView==="elenco"&&(
-              <BookingsSection
-                filteredBookings={filteredBookings}
-                realApts={realApts}
-                aptColor={aptColor}
-                aptLabel={aptLabel}
-                today={today}
-                onAddBooking={onAddBooking}
-                onUpdateBooking={onUpdateBooking}
-                onDeleteBooking={onDeleteBooking}
-                onToggleDeposit={onToggleDeposit}
-              />
-            )}
-            {bookingView==="calendario"&&(
-              <CalendarSection bookings={filteredBookings} realApts={realApts} aptColor={aptColor} aptLabel={aptLabel} today={today}/>
-            )}
-            {bookingView==="ospiti"&&(
-              <GuestsSection filteredBookings={filteredBookings} aptColor={aptColor} aptLabel={aptLabel}/>
-            )}
-            {bookingView==="operazioni"&&(
-              <OperationsSection
-                filteredBookings={filteredBookings}
-                aptColor={aptColor}
-                aptLabel={aptLabel}
-                onToggleCleaning={onToggleCleaning}
-                onToggleCheckin={onToggleCheckin}
-                today={today}
-              />
-            )}
+          <PageHeader
+            title="Prenotazioni"
+            aside={<Button variant="primary" onClick={()=>{ if(realApts.length===0){ alert("Nessun appartamento configurato. Aggiungine uno in Impostazioni."); return; } setSheet({isNew:true}); }}><Icon name="plus" className="ga-icon ga-icon--sm"/>Nuova</Button>}
+          />
+          <div className="ga-toolbar">
+            <Segmented ariaLabel="Vista prenotazioni" value={bookingView} onChange={setBookingView} options={BOOKING_VIEWS}/>
+            {aptFilter}
           </div>
+          {bookingView==="elenco"&&(
+            <BookingsSection
+              filteredBookings={filtered(bookings)}
+              today={localToday}
+              aptTone={aptTone}
+              aptLabel={aptLabel}
+              toReplyIds={toReplyIds}
+              onOpen={b=>setSheet({id:b.id})}
+            />
+          )}
+          {bookingView==="calendario"&&(
+            <CalendarSection
+              bookings={filtered(bookings)}
+              realApts={activeFilter==="all"?realApts:realApts.filter(a=>a.id===activeFilter)}
+              aptTone={aptTone}
+              aptLabel={aptLabel}
+              today={localToday}
+              toReplyIds={toReplyIds}
+              onOpen={b=>setSheet({id:b.id})}
+            />
+          )}
+          {(bookingView==="ospiti"||bookingView==="operazioni")&&(
+            <div className="ga-legacy">
+              {bookingView==="ospiti"&&(
+                <GuestsSection filteredBookings={filteredBookings} aptColor={aptColor} aptLabel={aptLabel}/>
+              )}
+              {bookingView==="operazioni"&&(
+                <OperationsSection
+                  filteredBookings={filteredBookings}
+                  aptColor={aptColor}
+                  aptLabel={aptLabel}
+                  onToggleCleaning={onToggleCleaning}
+                  onToggleCheckin={onToggleCheckin}
+                  today={today}
+                />
+              )}
+            </div>
+          )}
         </>
       )}
+
+      {/* Pannello prenotazione (dettaglio, modifica, nuova): sempre sui dati correnti */}
+      {sheet&&(()=>{
+        const current=sheet.isNew?null:bookings.find(b=>b.id===sheet.id);
+        if(!sheet.isNew&&!current) return null;
+        return (
+          <BookingSheet
+            key={sheet.isNew?"new":sheet.id}
+            booking={current}
+            realApts={realApts}
+            today={localToday}
+            aptTone={aptTone}
+            aptLabel={aptLabel}
+            toReply={!!current&&toReplyIds.has(current.id)}
+            onClose={()=>setSheet(null)}
+            onAddBooking={onAddBooking}
+            onUpdateBooking={onUpdateBooking}
+            onDeleteBooking={onDeleteBooking}
+            onToggleDeposit={onToggleDeposit}
+            onOpenMessages={()=>{ setSheet(null); setSection("messaggi"); setMessageView("inbox"); }}
+          />
+        );
+      })()}
 
       {/* SPESE */}
       {section==="spese"&&(
         <>
-          <PageHeader title="Spese"/>
+          <PageHeader title="Spese" aside={aptFilter}/>
           <div className="ga-legacy">
             <FinancesSection
               filteredExpenses={filteredExpenses}
