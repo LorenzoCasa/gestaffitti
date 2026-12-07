@@ -204,20 +204,18 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
       {section==="spese"&&(
         <>
           <PageHeader title="Spese" aside={aptFilter}/>
-          <div className="ga-legacy">
-            <FinancesSection
-              filteredExpenses={filteredExpenses}
-              filteredBookings={filteredBookings}
-              realApts={realApts}
-              aptColor={aptColor}
-              aptLabel={aptLabel}
-              onAddExpense={onAddExpense}
-              onUpdateExpense={onUpdateExpense}
-              onDeleteExpense={onDeleteExpense}
-              onToggleExpensePaid={onToggleExpensePaid}
-              categories={categories}
-            />
-          </div>
+          <FinancesSection
+            filteredExpenses={filteredExpenses}
+            filteredBookings={filteredBookings}
+            realApts={realApts}
+            aptTone={aptTone}
+            aptLabel={aptLabel}
+            onAddExpense={onAddExpense}
+            onUpdateExpense={onUpdateExpense}
+            onDeleteExpense={onDeleteExpense}
+            onToggleExpensePaid={onToggleExpensePaid}
+            categories={categories}
+          />
         </>
       )}
 
