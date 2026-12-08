@@ -9,7 +9,7 @@ import { Section, Empty, Button, ListRow, StatusPill, Sheet, Field, KeyValue, Ic
  * La logica — CRUD appartamenti con soft-delete e controllo prenotazioni,
  * cambio password via Supabase — è invariata.
  */
-export default function SettingsSection({ user, realApts, bookings, onAddApartment, onUpdateApartment, onDeleteApartment, categories }) {
+export default function SettingsSection({ user, realApts, bookings, aptTone, onAddApartment, onUpdateApartment, onDeleteApartment, categories }) {
   // Pannello appartamento: null | { isNew: true } | { id }
   const [aptSheet, setAptSheet] = useState(null);
   const [aptForm, setAptForm] = useState({ id: "", label: "", color: COLOR_PALETTE[0] });
@@ -66,7 +66,7 @@ export default function SettingsSection({ user, realApts, bookings, onAddApartme
           {realApts.map(apt => (
             <ListRow
               key={apt.id}
-              aptColor={apt.color}
+              aptColor={aptTone ? aptTone(apt.id) : apt.color}
               aptLabel={apt.label}
               title={apt.label}
               meta={`${bookings.filter(b => b.apt === apt.id).length} prenotazioni`}

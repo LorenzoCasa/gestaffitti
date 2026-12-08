@@ -254,6 +254,7 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
             user={user}
             realApts={realApts}
             bookings={bookings}
+            aptTone={aptTone}
             onAddApartment={onAddApartment}
             onUpdateApartment={onUpdateApartment}
             onDeleteApartment={onDeleteApartment}
