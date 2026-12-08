@@ -831,6 +831,68 @@ textarea.ga-input { height: auto; min-height: 80px; padding: 10px var(--ga-s-3);
 .ga-timeline__bar--cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
 .ga-timeline__bar--block { background: repeating-linear-gradient(135deg, var(--ga-surface-2) 0 4px, var(--ga-bg) 4px 8px); color: var(--ga-muted); border-left-color: var(--ga-muted); }
 
+/* ── Card (conversazioni, blocchi con contenuto ricco) ────────────────────── */
+
+.ga-card {
+  border: var(--ga-hairline);
+  border-radius: var(--ga-radius);
+  background: var(--ga-surface);
+  padding: var(--ga-s-4);
+  margin-bottom: var(--ga-s-3);
+}
+.ga-card--accent { border-left: 2px solid var(--ga-accent); }
+.ga-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ga-s-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--ga-s-2);
+}
+.ga-card__time { color: var(--ga-muted); font-size: var(--ga-fs-xs); flex-shrink: 0; }
+.ga-card__title { font-size: var(--ga-fs-md); font-weight: var(--ga-w-semibold); margin: 2px 0; }
+.ga-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ga-s-2) var(--ga-s-3);
+  color: var(--ga-muted);
+  font-size: var(--ga-fs-sm);
+  margin-bottom: var(--ga-s-3);
+}
+.ga-card__meta .ga-apt-dot { margin-right: 6px; }
+.ga-card__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ga-s-2);
+  margin-top: var(--ga-s-3);
+}
+.ga-reply-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ga-muted);
+  font-size: var(--ga-fs-xs);
+  font-weight: var(--ga-w-medium);
+}
+.ga-disclosure {
+  margin-top: var(--ga-s-3);
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ga-muted);
+  font-size: var(--ga-fs-xs);
+  cursor: pointer;
+}
+.ga-history {
+  margin-top: var(--ga-s-3);
+  padding-top: var(--ga-s-3);
+  border-top: var(--ga-hairline);
+}
+.ga-history__msg { border-left: 2px solid var(--ga-line); padding-left: var(--ga-s-3); margin-bottom: var(--ga-s-3); }
+.ga-history__msg-head { display: flex; justify-content: space-between; gap: var(--ga-s-2); margin-bottom: 2px; }
+.ga-history__text { color: var(--ga-muted); font-size: var(--ga-fs-sm); line-height: 1.5; white-space: pre-wrap; }
+
 /* ── Ponte verso le schermate non ancora ridisegnate ──────────────────────────
    Le sezioni legacy hanno colori scuri scritti inline: le avvolgiamo in una
    superficie scura coerente finché non vengono ridisegnate (fasi successive). */

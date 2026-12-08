@@ -53,8 +53,7 @@ const FILTERED_SECTIONS = ["oggi", "prenotazioni", "spese"];
 //  OWNER VIEW
 // ────────────────────────────────────────────
 function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDeleteBooking,onToggleCleaning,onToggleCheckin,onToggleDeposit,onToggleBalance,onAddExpense,onUpdateExpense,onDeleteExpense,onToggleExpensePaid,onLogout,apartments,onAddApartment,onUpdateApartment,onDeleteApartment,categories,inbox,decisions,aptRules,agentLoading,updateInboxStatus,markThreadReplied,markDecisionSent,approveDecision}) {
-  // Colori/etichette per le sezioni legacy (stile invariato)
-  const aptColor=(id)=>{ if(id==="property") return "#8a7a60"; return apartments.find(a=>a.id===id)?.color||"#c9a96e"; };
+  // Etichetta appartamento (incl. "property" = immobile/comune per le spese)
   const aptLabel=(id)=>{ if(id==="property") return "Immobile / Comune"; return apartments.find(a=>a.id===id)?.label||id; };
   // Colori del nuovo design (apt1 blu, apt2 arancio)
   const aptTone=(id)=>resolveAptTone(id, apartments);
@@ -75,7 +74,6 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
   const filteredBookings=filtered(bookings).sort((a,b)=>a.checkin>b.checkin?1:-1);
   const filteredExpenses=filtered(expenses).sort((a,b)=>a.date>b.date?-1:1);
 
-  const today=new Date().toISOString().split("T")[0]; // legacy: invariato per le sezioni esistenti
   const localToday=localIsoDate();
   const aptIds=activeFilter==="all"?realApts.map(a=>a.id):[activeFilter];
 
@@ -157,22 +155,23 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
               onOpen={b=>setSheet({id:b.id})}
             />
           )}
-          {(bookingView==="ospiti"||bookingView==="operazioni")&&(
-            <div className="ga-legacy">
-              {bookingView==="ospiti"&&(
-                <GuestsSection filteredBookings={filteredBookings} aptColor={aptColor} aptLabel={aptLabel}/>
-              )}
-              {bookingView==="operazioni"&&(
-                <OperationsSection
-                  filteredBookings={filteredBookings}
-                  aptColor={aptColor}
-                  aptLabel={aptLabel}
-                  onToggleCleaning={onToggleCleaning}
-                  onToggleCheckin={onToggleCheckin}
-                  today={today}
-                />
-              )}
-            </div>
+          {bookingView==="ospiti"&&(
+            <GuestsSection
+              filteredBookings={filtered(bookings)}
+              aptTone={aptTone}
+              aptLabel={aptLabel}
+              onOpen={b=>setSheet({id:b.id})}
+            />
+          )}
+          {bookingView==="operazioni"&&(
+            <OperationsSection
+              filteredBookings={filtered(bookings)}
+              aptTone={aptTone}
+              aptLabel={aptLabel}
+              onToggleCleaning={onToggleCleaning}
+              onToggleCheckin={onToggleCheckin}
+              today={localToday}
+            />
           )}
         </>
       )}
@@ -224,11 +223,11 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
       {section==="messaggi"&&(
         <>
           <PageHeader title="Messaggi" aside={<Segmented ariaLabel="Vista messaggi" value={messageView} onChange={setMessageView} options={MESSAGE_VIEWS}/>}/>
-          <div className="ga-legacy">
-            {messageView==="inbox"&&(
-              <MessaggiSection user={user} apartments={apartments} bookings={bookings} inbox={inbox??[]} decisions={decisions??[]} aptRules={aptRules??[]} agentLoading={agentLoading} updateInboxStatus={updateInboxStatus} markThreadReplied={markThreadReplied} markDecisionSent={markDecisionSent} approveDecision={approveDecision}/>
-            )}
-            {messageView==="agente"&&(
+          {messageView==="inbox"&&(
+            <MessaggiSection user={user} apartments={apartments} bookings={bookings} inbox={inbox??[]} decisions={decisions??[]} aptRules={aptRules??[]} agentLoading={agentLoading} aptTone={aptTone} updateInboxStatus={updateInboxStatus} markThreadReplied={markThreadReplied} markDecisionSent={markDecisionSent} approveDecision={approveDecision}/>
+          )}
+          {messageView==="agente"&&(
+            <div className="ga-legacy">
               <ManagerAgentSection
                 bookings={bookings}
                 apartments={apartments}
@@ -238,8 +237,8 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
                 onAddBooking={onAddBooking}
                 onUpdateBooking={onUpdateBooking}
               />
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
 
@@ -251,17 +250,15 @@ function OwnerView({user,bookings,expenses,onAddBooking,onUpdateBooking,onDelete
             <Segmented ariaLabel="Tema" value={theme} onChange={setTheme} options={THEMES}/>
             <Button onClick={onLogout}>Esci</Button>
           </div>
-          <div className="ga-legacy">
-            <SettingsSection
-              user={user}
-              realApts={realApts}
-              bookings={bookings}
-              onAddApartment={onAddApartment}
-              onUpdateApartment={onUpdateApartment}
-              onDeleteApartment={onDeleteApartment}
-              categories={categories}
-            />
-          </div>
+          <SettingsSection
+            user={user}
+            realApts={realApts}
+            bookings={bookings}
+            onAddApartment={onAddApartment}
+            onUpdateApartment={onUpdateApartment}
+            onDeleteApartment={onDeleteApartment}
+            categories={categories}
+          />
         </>
       )}
     </AppShell>
