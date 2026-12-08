@@ -8,6 +8,7 @@ export function dbToBooking(row) {
   return {
     ...row,
     depositPaid: row.deposit_paid,
+    balancePaid: row.balance_paid ?? false,
     checkinDone: row.checkin_done,
     status: row.status ?? "confirmed",
   };
@@ -24,6 +25,7 @@ export function bookingToDb(b) {
     price: moneyOrZero(b.price),
     deposit: moneyOrZero(b.deposit),
     deposit_paid: b.depositPaid || false,
+    balance_paid: b.balancePaid || false,
     platform: b.platform,
     notes: b.notes || "",
     cleaning: b.cleaning || false,

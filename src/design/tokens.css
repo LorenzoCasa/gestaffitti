@@ -1,0 +1,108 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   GestAffitti — design tokens
+   Unica fonte per colori, tipografia, spaziature, raggi e linee.
+   Tema chiaro di default; scuro via prefers-color-scheme oppure
+   <html data-theme="dark">. data-theme="light" forza il chiaro.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Colore — chiaro */
+  --ga-bg:          #FBFBFD;
+  --ga-surface:     #FFFFFF;
+  --ga-surface-2:   #F4F4F7;
+  --ga-text:        #131316;
+  --ga-muted:       #86868B;
+  --ga-line:        #E7E7EC;
+  --ga-accent:      #0B6E63;
+  --ga-accent-soft: rgba(11, 110, 99, 0.08);
+  --ga-on-accent:   #FFFFFF;
+  --ga-apt-a:       #2F6FED;
+  --ga-apt-b:       #DE8A1C;
+  --ga-ok:          #1C8C54;
+  --ga-ok-soft:     rgba(28, 140, 84, 0.10);
+  --ga-pending:     #A9770A;
+  --ga-pending-soft:rgba(169, 119, 10, 0.10);
+  --ga-danger:      #C4362C;
+  --ga-danger-soft: rgba(196, 54, 44, 0.08);
+
+  /* Tipografia — una sola famiglia, gerarchia per peso */
+  --ga-font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ga-w-light: 300;
+  --ga-w-regular: 400;
+  --ga-w-medium: 500;
+  --ga-w-semibold: 600;
+  --ga-fs-xs: 0.75rem;
+  --ga-fs-sm: 0.8125rem;
+  --ga-fs-md: 0.9375rem;
+  --ga-fs-lg: 1.125rem;
+  --ga-fs-xl: 1.75rem;
+  --ga-fs-num: 2.5rem;
+
+  /* Spaziature (scala 4px) */
+  --ga-s-1: 4px;
+  --ga-s-2: 8px;
+  --ga-s-3: 12px;
+  --ga-s-4: 16px;
+  --ga-s-5: 24px;
+  --ga-s-6: 32px;
+  --ga-s-7: 48px;
+  --ga-s-8: 64px;
+
+  /* Forme */
+  --ga-radius-sm: 8px;
+  --ga-radius:    12px;
+  --ga-radius-pill: 999px;
+  --ga-hairline: 1px solid var(--ga-line);
+
+  /* Layout */
+  --ga-sidebar-w: 232px;
+  --ga-tabbar-h: 64px;
+  --ga-content-max: 960px;
+  --ga-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ga-bg:          #0A0A0C;
+    --ga-surface:     #151518;
+    --ga-surface-2:   #1C1C20;
+    --ga-text:        #F3F3F6;
+    --ga-muted:       #8E8E95;
+    --ga-line:        #28282E;
+    --ga-accent:      #2CB6A5;
+    --ga-accent-soft: rgba(44, 182, 165, 0.12);
+    --ga-on-accent:   #0A0A0C;
+    --ga-apt-a:       #5B8FF5;
+    --ga-apt-b:       #EBA046;
+    --ga-ok:          #3DBA7A;
+    --ga-ok-soft:     rgba(61, 186, 122, 0.12);
+    --ga-pending:     #D6A12E;
+    --ga-pending-soft:rgba(214, 161, 46, 0.12);
+    --ga-danger:      #E5655B;
+    --ga-danger-soft: rgba(229, 101, 91, 0.12);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ga-bg:          #0A0A0C;
+  --ga-surface:     #151518;
+  --ga-surface-2:   #1C1C20;
+  --ga-text:        #F3F3F6;
+  --ga-muted:       #8E8E95;
+  --ga-line:        #28282E;
+  --ga-accent:      #2CB6A5;
+  --ga-accent-soft: rgba(44, 182, 165, 0.12);
+  --ga-on-accent:   #0A0A0C;
+  --ga-apt-a:       #5B8FF5;
+  --ga-apt-b:       #EBA046;
+  --ga-ok:          #3DBA7A;
+  --ga-ok-soft:     rgba(61, 186, 122, 0.12);
+  --ga-pending:     #D6A12E;
+  --ga-pending-soft:rgba(214, 161, 46, 0.12);
+  --ga-danger:      #E5655B;
+  --ga-danger-soft: rgba(229, 101, 91, 0.12);
+  color-scheme: dark;
+}

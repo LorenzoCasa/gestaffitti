@@ -171,6 +171,11 @@ export default function useSupabaseData() {
     setBookings(bs => bs.map(x => x.id === id ? { ...x, depositPaid: newVal } : x));
     await supabase.from("bookings").update({ deposit_paid: newVal }).eq("id", id);
   };
+  const toggleBalance = async (id) => {
+    const b = bookings.find(x => x.id === id); const newVal = !b.balancePaid;
+    setBookings(bs => bs.map(x => x.id === id ? { ...x, balancePaid: newVal } : x));
+    await supabase.from("bookings").update({ balance_paid: newVal }).eq("id", id);
+  };
 
   // ── Expenses ─────────────────────────────────
   const buildExpRow = (apt, date, category, notes, amount, rateGroup = null) => ({
@@ -237,7 +242,7 @@ export default function useSupabaseData() {
     bookings, expenses: expensesWithMeta, apartments, categories,
     handleLogout,
     addBooking, updateBooking, deleteBooking, restoreBooking, listDeletedBookings,
-    toggleCleaning, toggleCheckin, toggleDeposit,
+    toggleCleaning, toggleCheckin, toggleDeposit, toggleBalance,
     addExpense, updateExpense, deleteExpense, restoreExpense, listDeletedExpenses, toggleExpensePaid,
     addApartment, updateApartment, deleteApartment,
   };
